@@ -8,6 +8,8 @@
 
 ### Added
 
+- 部门管理：`pages/system/department` 树表 CRUD；需求文档 `docs/requirements/department.md`
+
 ### Changed
 
 ### Fixed

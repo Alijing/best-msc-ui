@@ -20,7 +20,7 @@ best_msc_ui/
 │   ├── index.vue、dashboard/index.vue
 │   ├── login.vue
 │   ├── video/performer/、video/taste/
-│   ├── system/role/、system/menu/、system/user/
+│   ├── system/role/、system/menu/、system/user/、system/department/、system/dict/
 │   ├── book/novel/
 │   └── crawl/webpage/
 ├── layouts/                    # default.vue、guest.vue
@@ -105,6 +105,27 @@ Nuxt UI 与图标自动导入；上述目录**勿手动 import**（类型除外�
 | API | `server/api/system/menu/*` |
 
 树形菜单、路径校验、批量更新排序。
+
+---
+
+### 部门管理 ✅
+
+| 类型 | 路径 |
+|------|------|
+| 页面 | `pages/system/department/index.vue` |
+| 组件 | `modules/components/system/department/*` |
+| Store | `stores/department.store.ts` |
+| API | `server/api/system/department/*` |
+
+树表展示（根节点分页）、新增根/下级、编辑、删除（含子节点）。根上级约定为 `-1`；状态 `0` 启用 / `1` 禁用。后端为 `/sys/department`。详见 [requirements/department.md](./requirements/department.md)。
+
+**API**：
+
+- `GET /api/system/department`
+- `GET /api/system/department/simple`
+- `POST /api/system/department`
+- `PUT /api/system/department`
+- `DELETE /api/system/department`
 
 ---
 

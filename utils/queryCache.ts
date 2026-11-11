@@ -73,10 +73,16 @@ export const queryKeys = {
     list: (query: object) => ["user-manage", "list", query] as const,
     departments: ["user-manage", "departments"] as const,
   },
+  department: {
+    all: ["department"] as const,
+    list: (query: object) => ["department", "list", query] as const,
+    simple: ["department", "simple"] as const,
+  },
   menu: {
     all: ["menu"] as const,
     tree: ["menu", "tree"] as const,
   },
+
   novel: {
     all: ["novel"] as const,
     list: (query: object) => ["novel", "list", query] as const,

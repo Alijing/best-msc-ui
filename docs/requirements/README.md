@@ -16,6 +16,7 @@
 | 用户管理 | [user.md](./user.md)           | `implemented` | `pages/system/user`                 |
 | 角色管理 | [role.md](./role.md)           | `implemented` | `pages/system/role`                 |
 | 菜单管理 | [menu.md](./menu.md)           | `implemented` | `pages/system/menu`                 |
+| 部门管理 | [department.md](./department.md) | `implemented` | `pages/system/department`         |
 | 字典管理 | [dict.md](./dict.md)           | `implemented` | `pages/system/dict`                 |
 | 演员管理 | [performer.md](./performer.md) | `implemented` | `pages/video/performer`             |
 | 兴趣视频 | [taste.md](./taste.md)         | `implemented` | `pages/video/taste`                 |
