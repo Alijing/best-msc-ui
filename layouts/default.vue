@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useAppStore } from '~/stores/app.store'
+import type { MenuNode } from '~/stores/types/menu'
 
 const appStore = useAppStore()
 const route = useRoute()
@@ -15,33 +16,55 @@ const menus = computed(() => {
   return []
 })
 
-// 面包屑生成（仅在客户端）
+// 面包屑生成（仅在客户端）；目录无 path，顶栏按文本展示不可跳转
 const breadcrumbs = computed(() => {
   if (!import.meta.client) return [{ name: '首页', path: '/' }]
-  
-  const crumbs: Array<{ name: string; path: string }> = [{ name: '首页', path: '/' }]
-  
-  const findPath = (menuItems: any[], currentPath: string): boolean => {
+
+  const crumbs: Array<{ name: string; path?: string }> = []
+
+  const findPath = (menuItems: MenuNode[], currentPath: string): boolean => {
     for (const item of menuItems) {
-      if (item.path === currentPath) {
+      // 目录仅作为分组，不作为当前页匹配项
+      if (isNavigableMenu(item.type, item.children) && item.path === currentPath) {
         crumbs.push({ name: item.name, path: item.path })
         return true
       }
       if (item.children && findPath(item.children, currentPath)) {
-        crumbs.unshift({ name: item.name, path: item.path })
+        crumbs.unshift({
+          name: item.name,
+          // 目录没有落地页，不写入 path，避免顶栏误跳转
+          path: isNavigableMenu(item.type, item.children) ? item.path : undefined,
+        })
         return true
       }
     }
     return false
   }
-  
+
   findPath(userStore.menus || [], route.path)
-  return crumbs
+  return [{ name: '首页', path: '/' }, ...crumbs]
 })
 
-// 菜单项点击处理
-function handleMenuSelect(path: string) {
-  navigateTo(path)
+/** 目录只作分组展开，不跳转；菜单才路由跳转 */
+function handleMenuSelect(menu: MenuNode) {
+  if (!isNavigableMenu(menu.type, menu.children)) {
+    return
+  }
+  if (menu.path) {
+    navigateTo(menu.path)
+  }
+}
+
+function isMenuActive(menu: MenuNode): boolean {
+  if (isNavigableMenu(menu.type, menu.children)) {
+    return route.path === menu.path
+  }
+  return Boolean(
+    menu.children?.some(
+      (child) =>
+        isNavigableMenu(child.type, child.children) && child.path === route.path,
+    ),
+  )
 }
 </script>
 
@@ -77,11 +100,11 @@ function handleMenuSelect(path: string) {
             class="px-2 py-2 group"
           >
             <UButton
-              @click="handleMenuSelect(menu.path)"
+              @click="handleMenuSelect(menu)"
               variant="ghost"
               color="gray"
               class="w-full justify-start h-11 transition-all duration-200 ease-in-out hover:bg-teal-100 dark:hover:bg-teal-900/50"
-              :class="$route.path === menu.path ? 'bg-teal-200 dark:bg-teal-900/70 text-primary font-semibold shadow-sm' : ''"
+              :class="isMenuActive(menu) ? 'bg-teal-200 dark:bg-teal-900/70 text-primary font-semibold shadow-sm' : ''"
             >
               <template #leading>
                 <UIcon 
@@ -114,12 +137,12 @@ function handleMenuSelect(path: string) {
                 class="group"
               >
                 <UButton
-                  @click="handleMenuSelect(child.path)"
+                  @click="handleMenuSelect(child)"
                   variant="ghost"
                   color="gray"
                   size="sm"
                   class="w-full justify-start h-10 transition-all duration-200 ease-in-out hover:bg-teal-100 dark:hover:bg-teal-900/50"
-                  :class="$route.path === child.path ? 'bg-teal-200 dark:bg-teal-900/70 text-primary font-semibold shadow-sm' : ''"
+                  :class="isMenuActive(child) ? 'bg-teal-200 dark:bg-teal-900/70 text-primary font-semibold shadow-sm' : ''"
                 >
                   <template #leading>
                     <UIcon 

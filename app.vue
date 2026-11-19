@@ -6,13 +6,20 @@
  * - position: 显示位置（top-center 顶部居中）
  * - duration: 显示时长（毫秒）
  *
- * 启动层用内联样式绘制，不依赖打包后的 CSS。水合完成后淡出。
+ * 启动层用内联样式绘制，不依赖打包后的 CSS。
+ * 关闭策略：
+ * 1) onMounted 后下一帧淡出（正常路径）
+ * 2) 客户端兜底超时强制关闭（避免水合/挂载异常时永久遮挡）
  */
 const toaster = {
   position: "top-center" as const,
   duration: 3000,
   max: 3,
 };
+
+const SPLASH_FADE_MS = 280;
+/** 水合异常时也不让遮罩无限挡操作 */
+const SPLASH_FAILSAFE_MS = 2000;
 
 useHead({
   style: [
@@ -36,6 +43,7 @@ useHead({
         .app-boot-splash.is-leaving {
           opacity: 0;
           visibility: hidden;
+          pointer-events: none;
         }
         .app-boot-splash__title {
           margin: 8px 0 0;
@@ -62,17 +70,38 @@ useHead({
 
 const showBootSplash = ref(true);
 const bootSplashLeaving = ref(false);
-let splashTimer: ReturnType<typeof setTimeout> | undefined;
+let fadeTimer: ReturnType<typeof setTimeout> | undefined;
+let failsafeTimer: ReturnType<typeof setTimeout> | undefined;
+let dismissed = false;
+
+function dismissBootSplash() {
+  if (dismissed || !showBootSplash.value) return;
+  dismissed = true;
+  bootSplashLeaving.value = true;
+  if (failsafeTimer) {
+    clearTimeout(failsafeTimer);
+    failsafeTimer = undefined;
+  }
+  fadeTimer = setTimeout(() => {
+    showBootSplash.value = false;
+  }, SPLASH_FADE_MS);
+}
+
+if (import.meta.client) {
+  // 不依赖 onMounted：即使挂载生命周期异常，也保证会关掉
+  failsafeTimer = setTimeout(dismissBootSplash, SPLASH_FAILSAFE_MS);
+}
 
 onMounted(() => {
-  bootSplashLeaving.value = true;
-  splashTimer = setTimeout(() => {
-    showBootSplash.value = false;
-  }, 280);
+  // 等一帧，避免首屏闪一下空白
+  requestAnimationFrame(() => {
+    dismissBootSplash();
+  });
 });
 
 onBeforeUnmount(() => {
-  if (splashTimer) clearTimeout(splashTimer);
+  if (fadeTimer) clearTimeout(fadeTimer);
+  if (failsafeTimer) clearTimeout(failsafeTimer);
 });
 </script>
 

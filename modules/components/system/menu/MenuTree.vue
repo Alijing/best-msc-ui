@@ -1,15 +1,19 @@
 <template>
   <div class="menu-tree">
-    <!-- 搜索框 -->
-    <div class="mb-4">
+    <!-- 搜索 + 展开/折叠 -->
+    <div class="mb-4 flex flex-wrap items-center gap-2">
       <UInput
         :model-value="nameFilterValue"
         placeholder="搜索菜单名称..."
         icon="i-heroicons-magnifying-glass"
+        class="min-w-[200px] flex-1"
         :ui="{ trailing: 'pe-1' }"
         @update:model-value="debouncedSearch"
       >
-        <template v-if="nameFilterValue?.length" #trailing>
+        <template
+          v-if="nameFilterValue?.length"
+          #trailing
+        >
           <UButton
             color="neutral"
             variant="link"
@@ -20,7 +24,28 @@
           />
         </template>
       </UInput>
+      <UButton
+        color="neutral"
+        variant="outline"
+        size="sm"
+        icon="i-lucide-chevrons-up-down"
+        @click="expandAll"
+      >
+        展开全部
+      </UButton>
+      <UButton
+        color="neutral"
+        variant="outline"
+        size="sm"
+        icon="i-lucide-chevrons-down-up"
+        @click="collapseAll"
+      >
+        折叠全部
+      </UButton>
     </div>
+    <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
+      拖拽手柄仅支持根菜单同级排序；拖动时会自动折叠子节点。
+    </p>
 
     <div class="relative min-h-[240px]">
       <TableSkeleton
@@ -29,7 +54,28 @@
         :columns="4"
         :rows="6"
       />
+
+      <div
+        v-else-if="!menuStore.isLoading && menuStore.getMenuTree.length === 0"
+        class="flex min-h-[240px] flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-default px-6 py-12"
+      >
+        <UIcon
+          name="i-heroicons-queue-list"
+          class="size-10 text-gray-400"
+        />
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+          暂无菜单，请先新增根菜单
+        </p>
+        <UButton
+          icon="i-heroicons-plus"
+          @click="openAddDialog()"
+        >
+          新增根菜单
+        </UButton>
+      </div>
+
       <UTable
+        v-else
         ref="table"
         v-model:expanded="expanded"
         v-model:column-filters="columnFilters"
@@ -38,6 +84,7 @@
         :loading="menuStore.isLoading && menuStore.getMenuTree.length > 0"
         :get-row-id="(row: MenuNode) => String(row.id)"
         :get-sub-rows="(row: MenuNode) => row.children || []"
+        empty="暂无菜单"
         class="flex-1"
         :ui="{
           base: 'border-separate border-spacing-0',
@@ -52,6 +99,9 @@
     <MenuFormDialog
       v-model:open="showMenuDialog"
       :menu-id="currentMenuId"
+      :parent-id="currentParentId"
+      :parent-name="currentParentName"
+      :has-children="currentHasChildren"
       :mode="dialogMode"
       @success="onMenuSuccess"
     />
@@ -74,42 +124,56 @@ import type { MenuNode } from "~/stores/types/menu";
 import { useMenuStore } from "~/stores/menu.store";
 
 const menuStore = useMenuStore();
+const toast = useToast();
 const UTable = resolveComponent("UTable");
 const UButton = resolveComponent("UButton");
 const UIcon = resolveComponent("UIcon");
+const UBadge = resolveComponent("UBadge");
 
 const table = useTemplateRef<any>("table");
 
-// 菜单弹窗状态
 const showMenuDialog = ref(false);
 const currentMenuId = ref<number | string | null>(null);
+const currentParentId = ref<number | string>(MENU_ROOT_PARENT_ID);
+const currentParentName = ref("");
+const currentHasChildren = ref(false);
 const dialogMode = ref<"add" | "edit">("add");
 
-// 打开新增弹窗
 function openAddDialog(parentMenu?: MenuNode) {
-  currentMenuId.value = parentMenu?.id || null;
+  if (parentMenu && !isMenuDirectory(parentMenu.type, parentMenu.children)) {
+    toast.add({
+      title: "提示",
+      description: "菜单节点不能新增下级，请选择目录节点",
+      color: "warning",
+    });
+    return;
+  }
+
+  currentMenuId.value = null;
+  currentParentId.value = parentMenu?.id ?? MENU_ROOT_PARENT_ID;
+  currentParentName.value = parentMenu?.name ?? "";
+  currentHasChildren.value = false;
   dialogMode.value = "add";
   showMenuDialog.value = true;
 }
 
-// 打开编辑弹窗
 function openEditDialog(menu: MenuNode) {
   currentMenuId.value = menu.id;
+  currentParentId.value = menu.parentId ?? MENU_ROOT_PARENT_ID;
+  currentParentName.value = "";
+  currentHasChildren.value = Boolean(menu.children?.length);
   dialogMode.value = "edit";
   showMenuDialog.value = true;
 }
 
-// 菜单提交成功后的回调
 function onMenuSuccess() {
   loadMenuTree();
 }
 
-// 处理删除按钮点击
 function handleDeleteClick(menu: MenuNode) {
   emit("delete", menu);
 }
 
-// 拖动手柄图标
 const DragHandle = h(
   "div",
   {
@@ -124,20 +188,21 @@ const DragHandle = h(
   ],
 );
 
-// 获取名称列的过滤值
 const nameFilterValue = computed(
   () => table.value?.tableApi?.getColumn("name")?.getFilterValue() as string,
 );
 
-// 设置名称列的过滤值
 function setNameFilterValue(value: string) {
   table.value?.tableApi?.getColumn("name")?.setFilterValue(value);
 }
 
-// 启用拖动排序
 useSortable<MenuNode>(".menu-tbody", menuStore.menus, {
   animation: 150,
   handle: ".drag-handle",
+  // 拖动前折叠，保证 tbody 行序与根 menus 一一对应
+  onStart: () => {
+    expanded.value = {};
+  },
   onEnd: async (evt) => {
     const { oldIndex, newIndex } = evt;
     if (
@@ -161,26 +226,21 @@ useSortable<MenuNode>(".menu-tbody", menuStore.menus, {
   },
 });
 
-// 表格列定义
 const columns: TableColumn<MenuNode>[] = [
   {
     accessorKey: "name",
     header: "名称",
     enableColumnFilter: true,
-    // 自定义树形过滤函数
     filterFn: (row, columnId, filterValue) => {
       if (!filterValue) return true;
 
       const searchValue = filterValue.toLowerCase();
 
-      // 递归检查节点及其所有子节点
       function checkNode(node: MenuNode): boolean {
-        // 检查当前节点
         if (node.name?.toLowerCase().includes(searchValue)) {
           return true;
         }
 
-        // 检查子节点
         if (node.children && node.children.length > 0) {
           return node.children.some((child) => checkNode(child));
         }
@@ -200,7 +260,6 @@ const columns: TableColumn<MenuNode>[] = [
           class: "flex items-center gap-2",
         },
         [
-          // 拖动手柄（仅第一级菜单显示）
           row.depth === 0 ? DragHandle : null,
           h(UButton, {
             key: `expand-${String(row.id)}-${row.getIsExpanded()}`,
@@ -217,9 +276,35 @@ const columns: TableColumn<MenuNode>[] = [
           }),
           row.original.icon
             ? h(UIcon, { name: row.original.icon, class: "w-5 h-5" })
-            : null,
+            : h(UIcon, {
+                name: isMenuDirectory(
+                  row.original.type,
+                  row.original.children,
+                )
+                  ? "i-heroicons-folder"
+                  : "i-heroicons-document",
+                class: "w-5 h-5 text-gray-400",
+              }),
           h("span", { class: "font-medium" }, row.getValue("name")),
         ],
+      );
+    },
+  },
+  {
+    accessorKey: "type",
+    header: "类型",
+    cell: ({ row }) => {
+      const directory = isMenuDirectory(
+        row.original.type,
+        row.original.children,
+      );
+      return h(
+        UBadge,
+        {
+          color: directory ? "neutral" : "primary",
+          variant: "soft",
+        },
+        () => (directory ? MENU_TYPE_LABEL[MENU_TYPE.DIRECTORY] : MENU_TYPE_LABEL[MENU_TYPE.MENU]),
       );
     },
   },
@@ -248,29 +333,52 @@ const columns: TableColumn<MenuNode>[] = [
     },
   },
   {
+    accessorKey: "status",
+    header: "状态",
+    cell: ({ row }) => {
+      const enabled = row.original.status !== 0;
+      return h(
+        UBadge,
+        {
+          color: enabled ? "success" : "neutral",
+          variant: "soft",
+        },
+        () => (enabled ? "启用" : "禁用"),
+      );
+    },
+  },
+  {
     id: "actions",
     header: "操作",
     enableSorting: false,
     meta: {
       class: {
-        th: "w-48 text-center",
-        td: "w-48 text-center",
+        th: "w-56 text-center",
+        td: "w-56 text-center",
       },
     },
     cell: ({ row }) => {
       const menu = row.original;
-      return h("div", { class: "flex gap-2 justify-center" }, [
-        h(
-          UButton,
-          {
-            size: "xs",
-            variant: "ghost",
-            icon: "i-heroicons-plus",
-            color: "primary",
-            onClick: () => openAddDialog(menu),
-          },
-          () => "新增",
-        ),
+      const canAddChild = isMenuDirectory(menu.type, menu.children);
+      const actions = [];
+
+      if (canAddChild) {
+        actions.push(
+          h(
+            UButton,
+            {
+              size: "xs",
+              variant: "ghost",
+              icon: "i-heroicons-plus",
+              color: "primary",
+              onClick: () => openAddDialog(menu),
+            },
+            () => "新增下级",
+          ),
+        );
+      }
+
+      actions.push(
         h(
           UButton,
           {
@@ -293,15 +401,15 @@ const columns: TableColumn<MenuNode>[] = [
           },
           () => "删除",
         ),
-      ]);
+      );
+
+      return h("div", { class: "flex gap-2 justify-center" }, actions);
     },
   },
 ];
 
-// 展开状态 - 使用行 ID 作为键
 const expanded = ref<Record<string | number, boolean>>({});
 
-// 列过滤状态
 const columnFilters = ref([
   {
     id: "name",
@@ -309,21 +417,38 @@ const columnFilters = ref([
   },
 ]);
 
-// 防抖处理搜索
 const debouncedSearch = useDebounceFn((value: string) => {
   setNameFilterValue(value);
 
-  // 如果有搜索条件，自动展开所有匹配的节点路径
   if (value) {
     expandMatchingNodes(menuStore.getMenuTree, value.toLowerCase());
   } else {
-    // 清空搜索时，只展开第一层
     const firstNodeId = menuStore.getMenuTree[0]?.id;
     expanded.value = firstNodeId ? { [firstNodeId]: true } : {};
   }
 }, 500);
 
-// 递归查找并展开匹配的节点路径
+function collectExpandableIds(
+  nodes: MenuNode[],
+  acc: Record<string | number, boolean> = {},
+): Record<string | number, boolean> {
+  for (const node of nodes) {
+    if (node.children && node.children.length > 0) {
+      acc[node.id] = true;
+      collectExpandableIds(node.children, acc);
+    }
+  }
+  return acc;
+}
+
+function expandAll() {
+  expanded.value = collectExpandableIds(menuStore.getMenuTree);
+}
+
+function collapseAll() {
+  expanded.value = {};
+}
+
 function expandMatchingNodes(nodes: MenuNode[], searchValue: string): boolean {
   let hasMatch = false;
 
@@ -331,10 +456,8 @@ function expandMatchingNodes(nodes: MenuNode[], searchValue: string): boolean {
     node: MenuNode,
     parentIds: (string | number)[] = [],
   ): boolean {
-    // 检查当前节点是否匹配
     const isMatch = node.name?.toLowerCase().includes(searchValue);
 
-    // 检查子节点是否有匹配
     let hasMatchingChild = false;
     if (node.children && node.children.length > 0) {
       hasMatchingChild = node.children.some((child) =>
@@ -342,14 +465,11 @@ function expandMatchingNodes(nodes: MenuNode[], searchValue: string): boolean {
       );
     }
 
-    // 如果当前节点或子节点匹配，展开父路径
     if (isMatch || hasMatchingChild) {
       hasMatch = true;
-      // 展开所有父级节点
       parentIds.forEach((id) => {
         expanded.value[id] = true;
       });
-      // 展开当前节点（如果有子节点）
       if (node.children && node.children.length > 0) {
         expanded.value[node.id] = true;
       }
@@ -367,11 +487,9 @@ const emit = defineEmits<{
   delete: [node: MenuNode];
 }>();
 
-// 加载菜单树
 async function loadMenuTree() {
   try {
     await menuStore.fetchMenuTree();
-    // 默认展开第一层
     const firstNodeId = menuStore.getMenuTree[0]?.id;
     expanded.value = firstNodeId ? { [firstNodeId]: true } : {};
   } catch (error) {
@@ -384,7 +502,6 @@ defineExpose({
   openAddDialog,
 });
 
-// 初始化加载菜单树
 onMounted(async () => {
   await loadMenuTree();
 });

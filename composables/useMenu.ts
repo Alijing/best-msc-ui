@@ -46,36 +46,36 @@ export function useMenu() {
   const menus = computed(() => filterMenusByPermission(userStore.menus))
 
   /**
-   * 生成面包屑
+   * 生成面包屑；目录无落地页，不写入 path
    */
-  function generateBreadcrumbs(): Array<{ name: string; path: string }> {
-    const breadcrumbs: Array<{ name: string; path: string }> = []
-    
-    // 添加首页
-    breadcrumbs.push({ name: '首页', path: '/' })
-    
+  function generateBreadcrumbs(): Array<{ name: string; path?: string }> {
+    const crumbs: Array<{ name: string; path?: string }> = []
+
     // 查找当前路由对应的菜单项
     const findPath = (menuItems: MenuItem[], currentPath: string): boolean => {
       for (const item of menuItems) {
         if (item.path === currentPath) {
-          breadcrumbs.push({ name: item.name, path: item.path })
+          crumbs.push({ name: item.name, path: item.path })
           return true
         }
-        
+
         if (item.children) {
           if (findPath(item.children, currentPath)) {
-            breadcrumbs.unshift({ name: item.name, path: item.path })
+            crumbs.unshift({
+              name: item.name,
+              path: isNavigableMenu(item.type, item.children) ? item.path : undefined,
+            })
             return true
           }
         }
       }
-      
+
       return false
     }
-    
+
     findPath(userStore.menus, route.path)
-    
-    return breadcrumbs
+
+    return [{ name: '首页', path: '/' }, ...crumbs]
   }
 
   const breadcrumbs = computed(() => generateBreadcrumbs())

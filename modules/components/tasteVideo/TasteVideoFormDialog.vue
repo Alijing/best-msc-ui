@@ -44,7 +44,7 @@ const schema = z.object({
     .nonempty("请至少选择一个演员"),
   releaseDate: z.string().min(1, "请选择发行时间"),
   rating: z.number().min(0).max(5),
-  status: z.number(),
+  status: z.coerce.number().int().min(0).max(2),
   magnetUri: z.string().min(1, "请输入磁力链接"),
 });
 
@@ -68,44 +68,64 @@ const df = new DateFormatter("zh-CN", {
 
 const loading = ref(false);
 
+const statusOptions = [
+  { label: "未下载", value: "0" },
+  { label: "已下载", value: "1" },
+  { label: "已观看", value: "2" },
+] as const;
+
+/** USelect 选项值为字符串，需与 state.status（数字）做桥接，否则只显示原始数字 */
+const statusModel = computed({
+  get: () => String(state.status),
+  set: (value: string | number | null | undefined) => {
+    const next = Number(value);
+    state.status = (Number.isNaN(next) ? 0 : next) as 0 | 1 | 2;
+  },
+});
+
+function parseReleaseDate(value: string): CalendarDate | null {
+  const datePart = value.trim().slice(0, 10);
+  const [year, month, day] = datePart.split("-").map(Number);
+  if (!year || !month || !day) return null;
+  return new CalendarDate(year, month, day);
+}
+
+function closeDialog() {
+  open.value = false;
+}
+
 watch(
-  open,
-  async (newVal) => {
-    if (newVal) {
-      state.number = "";
-      state.name = "";
-      state.performer = [] as string[];
-      state.releaseDate = "";
-      state.rating = 5;
-      state.status = 0;
-      state.magnetUri = "";
-      selectedDate.value = null;
-      store.clearNumberError();
+  [open, () => props.videoId],
+  async ([isOpen]) => {
+    if (!isOpen) return;
 
-      if (props.videoId) {
-        const video = await store.fetchVideoById(props.videoId);
-        if (video) {
-          state.number = video.number;
-          state.name = video.name;
-          state.performer = Array.isArray(video.performer)
-            ? video.performer.map(String)
-            : [String(video.performer)];
-          state.releaseDate = video.releaseDate;
-          state.rating = video.rating;
-          state.status = video.status;
-          state.magnetUri = video.magnetUri;
+    state.number = "";
+    state.name = "";
+    state.performer = [] as string[];
+    state.releaseDate = "";
+    state.rating = 5;
+    state.status = 0;
+    state.magnetUri = "";
+    selectedDate.value = null;
+    store.clearNumberError();
 
-          if (video.releaseDate) {
-            const [year, month, day] = video.releaseDate.split("-").map(Number);
-            selectedDate.value = new CalendarDate(
-              year ?? 0,
-              month ?? 0,
-              day ?? 0,
-            );
-          }
-        }
-      }
-    }
+    if (!props.videoId) return;
+
+    const video = await store.fetchVideoById(props.videoId);
+    if (!video) return;
+
+    state.number = video.number;
+    state.name = video.name;
+    state.performer = Array.isArray(video.performer)
+      ? video.performer.map(String)
+      : [String(video.performer)];
+    state.releaseDate = video.releaseDate?.slice(0, 10) || "";
+    state.rating = Number(video.rating) || 0;
+    state.status = Number(video.status) as 0 | 1 | 2;
+    state.magnetUri = video.magnetUri;
+    selectedDate.value = video.releaseDate
+      ? parseReleaseDate(video.releaseDate)
+      : null;
   },
   { immediate: true },
 );
@@ -361,13 +381,10 @@ async function onSubmit(event: FormSubmitEvent<TasteVideoRequest>) {
 
           <UFormField label="状态" name="status" orientation="vertical">
             <USelect
-              v-model="state.status"
+              v-model="statusModel"
               placeholder="请选择状态"
-              :items="[
-                { label: '未下载', value: 0 },
-                { label: '已下载', value: 1 },
-                { label: '已观看', value: 2 },
-              ]"
+              :items="[...statusOptions]"
+              value-key="value"
               class="w-full"
             />
           </UFormField>
@@ -401,12 +418,12 @@ async function onSubmit(event: FormSubmitEvent<TasteVideoRequest>) {
       </UForm>
     </template>
 
-    <template #footer="{ close }">
+    <template #footer>
       <UButton
-        color="gray"
+        color="neutral"
         variant="ghost"
         class="cursor-pointer transition-all duration-150 hover:bg-gray-100 dark:hover:bg-gray-800"
-        @click="close"
+        @click="closeDialog"
       >
         取消
       </UButton>

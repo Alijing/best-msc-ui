@@ -2,6 +2,7 @@
 import { h, resolveComponent } from 'vue'
 import type { Role } from '~/stores/types/role'
 import RoleFormDialog from './RoleFormDialog.vue'
+import RoleMenuPermDialog from './RoleMenuPermDialog.vue'
 
 const roleStore = useRoleStore()
 const overlay = useOverlay()
@@ -17,11 +18,15 @@ const columns: TableColumn<Role>[] = [
     cell: ({ row }: any) => {
       const status = row.getValue('status')
       const UBadge = resolveComponent('UBadge')
-      
-      return h(UBadge, {
-        color: status === '启用' ? 'success' : 'error',
-        variant: 'soft'
-      }, () => status )
+
+      return h(
+        UBadge,
+        {
+          color: status === '启用' ? 'success' : 'error',
+          variant: 'soft'
+        },
+        () => status
+      )
     }
   },
   {
@@ -30,20 +35,27 @@ const columns: TableColumn<Role>[] = [
     cell: ({ row }: any) => {
       const remark = row.getValue('remark') as string
       if (!remark) return '-'
-      
+
       const UTooltip = resolveComponent('UTooltip')
-      return h(UTooltip, {
-        text: remark
-      }, () =>
-        h('div', {
-          style: {
-            cursor: 'pointer',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            maxWidth: '200px'
-          }
-        }, remark)
+      return h(
+        UTooltip,
+        {
+          text: remark
+        },
+        () =>
+          h(
+            'div',
+            {
+              style: {
+                cursor: 'pointer',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                maxWidth: '200px'
+              }
+            },
+            remark
+          )
       )
     }
   },
@@ -57,31 +69,46 @@ const columns: TableColumn<Role>[] = [
     enableSorting: false,
     meta: {
       class: {
-        th: 'w-32 text-center',
-        td: 'w-32 text-center'
+        th: 'w-56 text-center',
+        td: 'w-56 text-center'
       }
     },
     cell: ({ row }: any) => {
       const role = row.original as Role
-      return h('div', { class: 'flex gap-2 justify-center' }, [
-        h(resolveComponent('UButton'), {
-          variant: 'ghost',
-          size: 'xs',
-          color: 'success',
-          onClick: () => handleEdit(role)
-        }, () => [
-          h(resolveComponent('UIcon'), { name: 'i-heroicons-pencil-square-20-solid' }),
-          ' 编辑'
-        ]),
-        h(resolveComponent('UButton'), {
-          variant: 'ghost',
-          size: 'xs',
-          color: 'error',
-          onClick: () => handleDelete(role)
-        }, () => [
-          h(resolveComponent('UIcon'), { name: 'i-heroicons-trash-20-solid' }),
-          ' 删除'
-        ])
+      return h('div', { class: 'flex gap-1 justify-center flex-wrap' }, [
+        h(
+          resolveComponent('UButton'),
+          {
+            variant: 'ghost',
+            size: 'xs',
+            color: 'primary',
+            onClick: () => handleMenuPerm(role)
+          },
+          () => [h(resolveComponent('UIcon'), { name: 'i-heroicons-key-20-solid' }), ' 权限']
+        ),
+        h(
+          resolveComponent('UButton'),
+          {
+            variant: 'ghost',
+            size: 'xs',
+            color: 'success',
+            onClick: () => handleEdit(role)
+          },
+          () => [
+            h(resolveComponent('UIcon'), { name: 'i-heroicons-pencil-square-20-solid' }),
+            ' 编辑'
+          ]
+        ),
+        h(
+          resolveComponent('UButton'),
+          {
+            variant: 'ghost',
+            size: 'xs',
+            color: 'error',
+            onClick: () => handleDelete(role)
+          },
+          () => [h(resolveComponent('UIcon'), { name: 'i-heroicons-trash-20-solid' }), ' 删除']
+        )
       ])
     }
   }
@@ -96,6 +123,8 @@ const queryForm = ref({
 
 const formDialogOpen = ref(false)
 const currentRoleId = ref<string | number | null>(null)
+const menuPermOpen = ref(false)
+const menuPermRole = ref<Role | null>(null)
 
 // 加载列表
 onMounted(async () => {
@@ -148,6 +177,12 @@ function handleEdit(role: Role) {
   formDialogOpen.value = true
 }
 
+// 打开菜单权限对话框
+function handleMenuPerm(role: Role) {
+  menuPermRole.value = role
+  menuPermOpen.value = true
+}
+
 // 删除确认
 async function handleDelete(role: Role) {
   // 每次都创建新的对话框实例
@@ -191,42 +226,42 @@ function handleFormSuccess() {
 </script>
 
 <template>
-  <div class="p-4">
-    <!-- 查询区域 -->
-    <UCard class="mb-4">
-      <div class="flex flex-wrap gap-3 items-end">
-        <UFormGroup label="角色名称">
+  <div class="flex flex-col h-full">
+    <UCard class="shrink-0">
+      <div class="flex flex-wrap gap-3">
+        <UFormField label="角色名称">
           <UInput
             v-model="queryForm.name"
             placeholder="请输入角色名称"
-            clearable
             class="w-[200px]"
+            @blur="handleQuery"
             @keyup.enter="handleQuery"
           />
-        </UFormGroup>
+        </UFormField>
 
-        <UFormGroup label="角色编码">
+        <UFormField label="角色编码">
           <UInput
             v-model="queryForm.code"
             placeholder="请输入角色编码"
-            clearable
             class="w-[200px]"
+            @blur="handleQuery"
             @keyup.enter="handleQuery"
           />
-        </UFormGroup>
+        </UFormField>
 
-        <UFormGroup label="状态">
+        <UFormField label="状态">
           <USelect
             v-model="queryForm.status"
             :items="[
               { label: '全部', value: undefined },
               { label: '启用', value: 1 },
-              { label: '禁用', value: 0 }
+              { label: '禁用', value: 0 },
             ]"
             placeholder="请选择状态"
             class="w-[150px]"
+            @update:model-value="handleQuery"
           />
-        </UFormGroup>
+        </UFormField>
 
         <div class="flex items-end gap-2">
           <UButton
@@ -239,51 +274,70 @@ function handleFormSuccess() {
             />
             查询
           </UButton>
-          <UButton @click="resetQuery">
+          <UButton
+            variant="outline"
+            @click="resetQuery"
+          >
             重置
           </UButton>
         </div>
       </div>
     </UCard>
 
-    <!-- 操作按钮 -->
-    <div class="mb-4 flex justify-between items-center">
-      <UButton
-        color="primary"
-        @click="handleAdd"
-      >
-        <UIcon
-          name="i-heroicons-plus-20-solid"
-          class="mr-1"
-        />
-        新增角色
-      </UButton>
-    </div>
+    <UCard class="flex-1 min-h-0 mt-4 flex flex-col">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+          角色列表
+          <span class="ml-2 text-sm font-normal text-gray-500 dark:text-gray-400">
+            ({{ roleStore.total }} 条记录)
+          </span>
+        </h2>
+        <UButton
+          color="primary"
+          @click="handleAdd"
+        >
+          <UIcon
+            name="i-heroicons-plus-20-solid"
+            class="mr-1"
+          />
+          新增角色
+        </UButton>
+      </div>
 
-    <!-- 表格区域 -->
-    <UCard>
-      <TableSkeleton
-        v-if="roleStore.loading && !roleStore.list.length"
-        :rows="Math.min(roleStore.query.pageSize, 8)"
-        :columns="columns.length"
-      />
-      <UTable
-        v-else
-        :loading="roleStore.loading"
-        loading-animation="elastic"
-        :columns="columns"
-        :data="roleStore.list || []"
-        :virtualize="listTableVirtualize"
-        class="table-fixed"
-        :ui="{ root: listTableRootClass }"
-      />
-      <!-- 分页 -->
-      <div class="mt-4 flex items-center justify-between">
-        <USelect
-          v-model="roleStore.query.pageSize"
-          :items="[10, 20, 50, 100]"
-          @update:model-value="handlePageSizeChange"
+      <div class="flex flex-col">
+        <TableSkeleton
+          v-if="roleStore.loading && !roleStore.list.length"
+          :rows="Math.min(roleStore.query.pageSize, 8)"
+          :columns="columns.length"
         />
+        <UTable
+          v-else
+          :loading="roleStore.loading"
+          loading-animation="elastic"
+          :columns="columns"
+          :data="roleStore.list || []"
+          :virtualize="listTableVirtualize"
+          class="flex-1 min-h-0"
+          :ui="{
+            root: listTableRootClass,
+            tr: 'odd:bg-gray-50/80 dark:odd:bg-gray-800/50 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors',
+          }"
+        />
+      </div>
+
+      <div class="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+          <span>每页显示</span>
+          <USelect
+            v-model="roleStore.query.pageSize"
+            :items="[10, 20, 50, 100]"
+            variant="outline"
+            size="sm"
+            class="w-20"
+            @update:model-value="handlePageSizeChange"
+          />
+          <span>条</span>
+        </div>
         <UPagination
           v-model:page="roleStore.query.pageIndex"
           :total="roleStore.total"
@@ -295,11 +349,15 @@ function handleFormSuccess() {
       </div>
     </UCard>
 
-    <!-- 表单对话框 -->
     <RoleFormDialog
       v-model:open="formDialogOpen"
       :role-id="currentRoleId"
       @success="handleFormSuccess"
+    />
+
+    <RoleMenuPermDialog
+      v-model:open="menuPermOpen"
+      :role="menuPermRole"
     />
   </div>
 </template>

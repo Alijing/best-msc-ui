@@ -29,7 +29,8 @@ export interface DictRequest {
 }
 
 /**
- * 打开字典项页时用的字典概要。来自 GET /dict/data/{code}。
+ * 打开字典项页时用的字典概要（不含 items）。
+ * 完整数据见 DictData；接口均为 GET /dict/data/{code}。
  */
 export interface DictMeta {
   id: string | number;
@@ -37,6 +38,30 @@ export interface DictMeta {
   type: number;
   structure?: number | null;
   desc?: string | null;
+}
+
+/**
+ * 字典数据节点（GET /dict/data/{code} 的 items）。
+ * 列表型扁平；树形带 children。
+ */
+export interface DictNode {
+  id: string | number;
+  parentId?: string | number | null;
+  val: string;
+  name: string;
+  children?: DictNode[] | null;
+}
+
+/**
+ * 按编码获取的完整字典数据。来自 GET /dict/data/{code}。
+ */
+export interface DictData {
+  id: string | number;
+  code: string;
+  type: number;
+  structure?: number | null;
+  desc?: string | null;
+  items?: DictNode[] | null;
 }
 
 /**

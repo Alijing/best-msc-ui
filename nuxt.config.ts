@@ -56,13 +56,7 @@ export default defineNuxtConfig({
               size: 'md'                    // 默认尺寸
           }
       },
-      
-      // 图标配置
-      icons: ['heroicons', 'lucide'],       // 默认图标集
-      
-      // 全局配置
-      global: true,                         // 全局注册 Nuxt UI 组件
-      
+
       // Prose 组件配置
       prose: false,                         // 不强制导入 Prose 组件
       

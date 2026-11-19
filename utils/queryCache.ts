@@ -3,7 +3,7 @@ import { QueryClient, type QueryKey } from "@tanstack/vue-query";
 export const LIST_STALE_MS = 30_000;
 export const DICT_STALE_MS = 5 * 60_000;
 
-export const listTableRootClass = "max-h-[calc(100vh-420px)] overflow-auto";
+export const listTableRootClass = "max-h-[calc(100vh-430px)] overflow-auto";
 
 export const listTableVirtualize = { estimateSize: 64, overscan: 8 };
 
@@ -67,6 +67,8 @@ export const queryKeys = {
     all: ["role"] as const,
     list: (query: object) => ["role", "list", query] as const,
     dict: ["role", "dict"] as const,
+    menuPerm: (roleId: string | number) =>
+      ["role", "menu-perm", String(roleId)] as const,
   },
   user: {
     all: ["user-manage"] as const,
@@ -93,6 +95,8 @@ export const queryKeys = {
     all: ["dict"] as const,
     lists: ["dict", "list"] as const,
     list: (query: object) => ["dict", "list", query] as const,
+    datas: ["dict", "data"] as const,
+    data: (code: string) => ["dict", "data", code] as const,
     items: ["dict", "items"] as const,
     itemList: (query: object) => ["dict", "items", query] as const,
     trees: ["dict", "tree"] as const,

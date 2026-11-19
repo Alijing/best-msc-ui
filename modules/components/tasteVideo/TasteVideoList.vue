@@ -318,7 +318,7 @@ function handleFormSuccess() {
   <div class="flex flex-col h-full">
     <UCard class="shrink-0">
       <div class="flex flex-wrap gap-3">
-        <UFormGroup label="车牌号">
+        <UFormField label="车牌号">
           <UInput
             v-model="queryForm.number"
             placeholder="请输入车牌号"
@@ -326,9 +326,9 @@ function handleFormSuccess() {
             @blur="handleQueryChange"
             @keydown.enter="fetchList"
           />
-        </UFormGroup>
+        </UFormField>
 
-        <UFormGroup label="演员">
+        <UFormField label="演员">
           <USelect
             v-model="queryForm.performer"
             placeholder="请选择演员"
@@ -344,9 +344,9 @@ function handleFormSuccess() {
             clearable
             @update:model-value="handleQueryChange"
           />
-        </UFormGroup>
+        </UFormField>
 
-        <UFormGroup label="状态">
+        <UFormField label="状态">
           <USelect
             v-model="queryForm.status"
             placeholder="请选择状态"
@@ -358,9 +358,9 @@ function handleFormSuccess() {
             clearable
             @update:model-value="handleQueryChange"
           />
-        </UFormGroup>
+        </UFormField>
 
-        <UFormGroup label="创建时间">
+        <UFormField label="创建时间">
           <UPopover>
             <UButton
               color="neutral"
@@ -386,7 +386,7 @@ function handleFormSuccess() {
               />
             </template>
           </UPopover>
-        </UFormGroup>
+        </UFormField>
 
         <div class="flex items-end gap-2">
           <UButton

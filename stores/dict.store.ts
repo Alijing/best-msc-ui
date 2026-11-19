@@ -5,10 +5,11 @@
 import { defineStore } from "pinia";
 import type { ListResponse } from "~/types/api";
 import type {
+  DictData,
   DictItemQuery,
   DictItemRecord,
   DictItemRequest,
-  DictMeta,
+  DictNode,
   DictQuery,
   DictRecord,
   DictRequest,
@@ -104,9 +105,60 @@ export const useDictStore = defineStore("dict", () => {
 
   async function refreshList() {
     await invalidateQuery(queryKeys.dict.lists);
+    await invalidateQuery(queryKeys.dict.datas);
     await fetchList();
   }
 
+  /**
+   * 按编码获取完整字典数据（含 items），带缓存。
+   * 业务侧下拉/权限选项等优先用这个，不污染字典管理页的 current。
+   */
+  async function fetchDictData(code: string): Promise<DictData | null> {
+    if (!/^[a-zA-Z0-9_]+$/.test(code)) {
+      return null;
+    }
+
+    try {
+      const response = await cachedQuery(
+        queryKeys.dict.data(code),
+        () =>
+          clientApiFetch<DictData>(
+            `/api/system/dict/${encodeURIComponent(code)}`,
+            { method: "GET" },
+          ),
+        DICT_STALE_MS,
+      );
+
+      if (response.code === 200 && response.data?.code) {
+        return response.data;
+      }
+      return null;
+    } catch (error) {
+      console.error("[DictStore] 按编码获取字典数据失败:", error);
+      return null;
+    }
+  }
+
+  /**
+   * 将 DictData.items 展平为 { label, value }，树形会递归 children。
+   */
+  function flattenDictOptions(
+    items: DictNode[] | null | undefined,
+  ): Array<{ label: string; value: string }> {
+    if (!items?.length) {
+      return [];
+    }
+    return items.flatMap((node) => [
+      ...(node.val
+        ? [{ label: node.name || node.val, value: String(node.val) }]
+        : []),
+      ...flattenDictOptions(node.children),
+    ]);
+  }
+
+  /**
+   * 字典管理二级页：按编码拉概要写入 current（结构/类型等）。
+   */
   async function fetchDict(code: string) {
     const generation = ++detailGeneration;
     state.value.currentLoading = true;
@@ -120,23 +172,21 @@ export const useDictStore = defineStore("dict", () => {
     }
 
     try {
-      const response = await clientApiFetch<DictMeta>(
-        `/api/system/dict/${encodeURIComponent(code)}`,
-      );
+      const data = await fetchDictData(code);
       if (generation !== detailGeneration) {
         return;
       }
-      if (response.code === 200 && response.data?.code) {
+      if (data?.code) {
         state.value.current = {
-          id: response.data.id,
-          code: response.data.code,
-          type: response.data.type === 0 ? 0 : 1,
-          structure: response.data.structure === 1 ? 1 : 0,
-          desc: response.data.desc ?? "",
+          id: data.id,
+          code: data.code,
+          type: data.type === 0 ? 0 : 1,
+          structure: data.structure === 1 ? 1 : 0,
+          desc: data.desc ?? "",
         };
         return;
       }
-      state.value.currentError = response.msg || "字典不存在";
+      state.value.currentError = "字典不存在";
     } catch (error) {
       console.error("[DictStore] 获取字典失败:", error);
       if (generation !== detailGeneration) {
@@ -324,6 +374,11 @@ export const useDictStore = defineStore("dict", () => {
   }
 
   async function refreshItems() {
+    if (state.value.current?.code) {
+      await invalidateQuery(queryKeys.dict.data(state.value.current.code));
+    } else {
+      await invalidateQuery(queryKeys.dict.datas);
+    }
     if (state.value.current?.structure === 1) {
       await invalidateQuery(queryKeys.dict.trees);
       await fetchTree(state.value.current.id);
@@ -404,6 +459,8 @@ export const useDictStore = defineStore("dict", () => {
     tree: computed(() => state.value.tree),
     treeLoading: computed(() => state.value.treeLoading),
     fetchList,
+    fetchDictData,
+    flattenDictOptions,
     fetchDict,
     createDict,
     updateDict,

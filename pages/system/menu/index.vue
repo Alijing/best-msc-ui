@@ -1,14 +1,22 @@
 <template>
   <div class="menu-management">
     <UPageHeader title="菜单管理">
-      <template #actions>
-        <UButton icon="i-heroicons-plus" @click="handleAdd"> 新增 </UButton>
+      <template #links>
+        <UButton
+          icon="i-heroicons-plus"
+          @click="handleAdd"
+        >
+          新增根菜单
+        </UButton>
       </template>
     </UPageHeader>
 
     <UMain>
       <div class="menu-container">
-        <MenuTree ref="menuTreeRef" @delete="handleDelete" />
+        <MenuTree
+          ref="menuTreeRef"
+          @delete="handleDelete"
+        />
       </div>
     </UMain>
   </div>
@@ -22,6 +30,7 @@ import { useMenuStore } from "~/stores/menu.store";
 
 const menuStore = useMenuStore();
 const overlay = useOverlay();
+const toast = useToast();
 
 interface MenuTreeExpose {
   loadMenuTree: () => Promise<void>;
@@ -35,6 +44,15 @@ function handleAdd() {
 }
 
 async function handleDelete(node: MenuNode) {
+  if (node.children && node.children.length > 0) {
+    toast.add({
+      title: "无法删除",
+      description: `菜单【${node.name}】下还有子菜单，请先删除下级`,
+      color: "warning",
+    });
+    return;
+  }
+
   const confirmDialog = overlay.create(ConfirmDialog, {
     destroyOnClose: true,
   });

@@ -5,7 +5,8 @@ import ConfirmDialog from '~/components/ConfirmDialog.vue'
 
 interface BreadcrumbItem {
   name: string
-  path: string
+  /** 有 path 才可跳转；目录等无落地页时不传 */
+  path?: string
 }
 
 defineProps<{
@@ -62,16 +63,23 @@ async function handleLogout() {
           </template>
         </UButton>
 
-        <!-- 面包屑导航 -->
+        <!-- 面包屑导航：有 path 可跳转，目录等无 path 仅展示文本 -->
         <nav v-if="breadcrumbs && breadcrumbs.length > 0" class="hidden md:flex items-center space-x-2">
           <template v-for="(crumb, index) in breadcrumbs" :key="index">
             <NuxtLink
+              v-if="crumb.path"
               :to="crumb.path"
               class="text-sm text-gray-600 dark:text-gray-300 hover:text-primary transition-colors"
             >
               {{ crumb.name }}
             </NuxtLink>
-            
+            <span
+              v-else
+              class="text-sm text-gray-500 dark:text-gray-400 cursor-default"
+            >
+              {{ crumb.name }}
+            </span>
+
             <UIcon
               v-if="index < breadcrumbs.length - 1"
               name="i-heroicons-chevron-right"

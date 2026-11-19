@@ -1,3 +1,5 @@
+import type { MenuNode } from "./menu";
+
 /**
  * 用户类型定义
  * 登录接口返回的用户信息

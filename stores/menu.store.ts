@@ -184,26 +184,45 @@ export const useMenuStore = defineStore("menu", () => {
     }
   };
 
-  const checkPathExist = async (path: string, excludeId?: number) => {
+  /**
+   * 检查路径是否可用。
+   * @returns true 可用，false 已被占用
+   */
+  const checkPathExist = async (
+    path: string,
+    excludeId?: number | string,
+  ): Promise<boolean> => {
     error.value = null;
     try {
-      // 发送路径检查请求
-      const response = await clientApiFetch("/api/system/menu/check-path", {
+      const response = await clientApiFetch<{
+        available?: boolean;
+        message?: string;
+      }>("/api/system/menu/check-path", {
         method: "GET",
         query: { path, excludeId },
       });
 
-      // 检查路径是否可用
-      if (!response.data) {
-        error.value = response.msg || "路径已存在";
+      const payload = response.data;
+      const available =
+        typeof payload === "boolean"
+          ? payload
+          : Boolean(payload?.available ?? payload);
+
+      if (!available) {
+        const message =
+          (typeof payload === "object" && payload?.message) ||
+          response.msg ||
+          "路径已存在";
+        error.value = message;
         toast.add({
           title: "警告",
-          description: response.msg || "路径已存在",
+          description: message,
           color: "warning",
         });
+        return false;
       }
 
-      return response.data;
+      return true;
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : "路径检查失败";

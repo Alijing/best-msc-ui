@@ -232,14 +232,14 @@ function handleFormSuccess() {
   <div class="flex flex-col h-full">
     <UCard class="shrink-0">
       <div class="flex flex-wrap gap-3">
-        <UFormGroup label="演员姓名">
+        <UFormField label="演员姓名">
           <UInput
             v-model="queryForm.name"
             placeholder="请输入演员姓名"
             clearable
             @keyup.enter="handleQuery"
           />
-        </UFormGroup>
+        </UFormField>
 
         <div class="flex items-end gap-2">
           <UButton

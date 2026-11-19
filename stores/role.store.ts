@@ -3,7 +3,24 @@
  */
 import { defineStore } from "pinia";
 import type { ApiResponse, DictItem, ListResponse } from "~/types/api";
-import type { Role, RoleQuery, RoleRequest } from "~/stores/types/role";
+import type {
+  Role,
+  RoleMenuPermPayload,
+  RoleMenuTreeNode,
+  RolePermOption,
+  RoleQuery,
+  RoleRequest,
+} from "~/stores/types/role";
+
+/** 操作权限字典编码 */
+export const ROLE_MENU_PERM_DICT_CODE = "sys_menu_permission";
+
+const DEFAULT_PERM_OPTIONS: RolePermOption[] = [
+  { label: "查询", value: "query" },
+  { label: "新增", value: "add" },
+  { label: "修改", value: "modify" },
+  { label: "删除", value: "delete" },
+];
 
 export interface RoleState {
   list: Role[];
@@ -221,6 +238,62 @@ export const useRoleStore = defineStore("role", () => {
     return state.value.roleDict;
   }
 
+  /**
+   * 查询角色菜单权限树
+   */
+  async function fetchMenuPerm(
+    roleId: string | number,
+  ): Promise<RoleMenuTreeNode[]> {
+    const response = await clientApiFetch<RoleMenuTreeNode[]>(
+      `/api/system/role/menu-ref/${roleId}`,
+      { method: "GET" },
+    );
+
+    if (response.code === 200) {
+      return response.data ?? [];
+    }
+    return [];
+  }
+
+  /**
+   * 全量覆盖设置角色菜单及操作权限
+   */
+  async function assignMenuPerm(
+    roleId: string | number,
+    payload: RoleMenuPermPayload[],
+  ) {
+    const response = await clientApiFetch<boolean>(
+      `/api/system/role/menu-ref/${roleId}`,
+      {
+        method: "PUT",
+        body: { items: payload },
+      },
+    );
+
+    if (response.code === 200) {
+      await invalidateQuery(queryKeys.role.menuPerm(roleId));
+    }
+
+    return response;
+  }
+
+  /**
+   * 操作权限选项：字典 sys_menu_permission，失败则用枚举兜底
+   */
+  async function fetchPermOptions(): Promise<RolePermOption[]> {
+    try {
+      const dictStore = useDictStore();
+      const data = await dictStore.fetchDictData(ROLE_MENU_PERM_DICT_CODE);
+      const options = dictStore.flattenDictOptions(data?.items);
+      if (options.length) {
+        return options;
+      }
+    } catch (error) {
+      console.warn("[RoleStore] 加载操作权限字典失败，使用本地兜底", error);
+    }
+    return DEFAULT_PERM_OPTIONS;
+  }
+
   return {
     list: computed(() => state.value.list),
     total: computed(() => state.value.total),
@@ -238,5 +311,9 @@ export const useRoleStore = defineStore("role", () => {
     validateCode,
     clearCodeError,
     fetchDict,
+    fetchMenuPerm,
+    assignMenuPerm,
+    fetchPermOptions,
   };
 });
+

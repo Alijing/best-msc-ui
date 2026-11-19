@@ -1,0 +1,9 @@
+node_modules
+.nuxt
+.output
+dist
+coverage
+pnpm-lock.yaml
+.editorconfig
+*.min.js
+*.min.css
