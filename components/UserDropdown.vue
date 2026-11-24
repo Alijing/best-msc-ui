@@ -69,7 +69,7 @@ async function onAvatarChange(event: Event) {
     >
     <UDropdownMenu :items="items">
       <UButton
-        color="gray"
+        color="neutral"
         variant="ghost"
         class="flex items-center space-x-2"
       >

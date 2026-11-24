@@ -2,11 +2,8 @@
 import { h, resolveComponent } from "vue";
 import { useDebounceFn } from "@vueuse/core";
 import type { TasteVideo, VideoStatus } from "~/stores/types/tasteVideo";
-import {
-  CalendarDate,
-  DateFormatter,
-  getLocalTimeZone,
-} from "@internationalized/date";
+import { DateFormatter, getLocalTimeZone } from "@internationalized/date";
+import type { DateValue } from "@internationalized/date";
 import ConfirmDialog from "~/components/ConfirmDialog.vue";
 import type { TableColumn } from "@nuxt/ui";
 
@@ -179,9 +176,12 @@ const queryForm = ref({
   status: undefined as VideoStatus | undefined,
 });
 
-const modelValue = shallowRef({
-  start: null as CalendarDate | null,
-  end: null as CalendarDate | null,
+const modelValue = shallowRef<{
+  start: DateValue | undefined;
+  end: DateValue | undefined;
+}>({
+  start: undefined,
+  end: undefined,
 });
 
 const formDialogOpen = ref(false);
@@ -231,7 +231,7 @@ function resetQuery() {
     rating: undefined,
     status: undefined,
   };
-  modelValue.value = { start: null, end: null };
+  modelValue.value = { start: undefined, end: undefined };
   tasteVideoStore.resetQuery();
   fetchList();
 }
@@ -377,7 +377,7 @@ function handleFormSuccess() {
 
             <template #content>
               <UCalendar
-                v-model="modelValue as any"
+                v-model="modelValue"
                 class="p-2"
                 locale="zh-CN"
                 :number-of-months="2"

@@ -299,7 +299,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
     <template #footer="{ close }">
       <UButton
-        color="gray"
+        color="neutral"
         variant="ghost"
         @click="close"
       >
