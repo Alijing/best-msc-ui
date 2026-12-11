@@ -9,35 +9,20 @@ export function useMenu() {
   const route = useRoute()
 
   /**
-   * 根据权限过滤菜单
+   * 根据登录菜单树生成侧栏数据。
+   * 后端登录/刷新已按角色过滤菜单；节点上的 permission 是按钮清单，不作为菜单可见性门槛。
    */
   function filterMenusByPermission(menus: MenuItem[]): MenuItem[] {
-    const permissions = userStore.permissions
-    
-    // 如果没有权限限制，返回所有菜单
-    if (!permissions || permissions.length === 0) {
-      return menus
+    function mapNode(item: MenuItem): MenuItem {
+      return {
+        ...item,
+        // 兼容旧缓存：统一成数组
+        permission: normalizePermissionList(item.permission),
+        children: item.children?.map(mapNode),
+      }
     }
 
-    // 递归过滤菜单树
-    function filter(menuItems: MenuItem[]): MenuItem[] {
-      return menuItems
-        .filter(item => {
-          // 如果没有设置权限，默认允许访问
-          if (!item.permission) {
-            return true
-          }
-          // 检查是否包含所需权限
-          return permissions.includes(item.permission)
-        })
-        .map(item => ({
-          ...item,
-          children: item.children ? filter(item.children) : undefined
-        }))
-        .filter(item => !item.children || item.children.length > 0)
-    }
-
-    return filter(menus)
+    return menus.map(mapNode)
   }
 
   /**
