@@ -3,6 +3,7 @@
     <UPageHeader title="菜单管理">
       <template #links>
         <UButton
+          v-if="hasPerm(permAdd)"
           icon="i-heroicons-plus"
           @click="handleAdd"
         >
@@ -31,6 +32,8 @@ import { useMenuStore } from "~/stores/menu.store";
 const menuStore = useMenuStore();
 const overlay = useOverlay();
 const toast = useToast();
+const { hasPerm } = usePermission();
+const permAdd = buildPermCode(PERM_KEY.MENU, "add");
 
 interface MenuTreeExpose {
   loadMenuTree: () => Promise<void>;

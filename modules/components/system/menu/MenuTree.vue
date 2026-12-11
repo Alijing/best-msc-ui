@@ -125,10 +125,16 @@ import { useMenuStore } from "~/stores/menu.store";
 
 const menuStore = useMenuStore();
 const toast = useToast();
+const { hasPerm } = usePermission();
 const UTable = resolveComponent("UTable");
 const UButton = resolveComponent("UButton");
 const UIcon = resolveComponent("UIcon");
 const UBadge = resolveComponent("UBadge");
+
+// 菜单管理完整权限码
+const permAdd = buildPermCode(PERM_KEY.MENU, "add");
+const permModify = buildPermCode(PERM_KEY.MENU, "modify");
+const permDelete = buildPermCode(PERM_KEY.MENU, "delete");
 
 const table = useTemplateRef<any>("table");
 
@@ -333,6 +339,37 @@ const columns: TableColumn<MenuNode>[] = [
     },
   },
   {
+    accessorKey: "permission",
+    header: "按钮权限",
+    cell: ({ row }) => {
+      const directory = isMenuDirectory(
+        row.original.type,
+        row.original.children,
+      );
+      if (directory) {
+        return h("span", { class: "text-sm text-muted" }, "-");
+      }
+      const permissions = normalizePermissionList(row.original.permission);
+      if (!permissions.length) {
+        return h("span", { class: "text-sm text-muted" }, "未配置");
+      }
+      return h(
+        "div",
+        { class: "flex flex-wrap gap-1" },
+        permissions.map((value) => {
+          const label =
+            MENU_PERMISSION_OPTIONS.find((opt) => opt.value === value)
+              ?.label ?? value;
+          return h(
+            UBadge,
+            { color: "neutral", variant: "subtle", size: "sm" },
+            () => label,
+          );
+        }),
+      );
+    },
+  },
+  {
     accessorKey: "status",
     header: "状态",
     cell: ({ row }) => {
@@ -362,7 +399,7 @@ const columns: TableColumn<MenuNode>[] = [
       const canAddChild = isMenuDirectory(menu.type, menu.children);
       const actions = [];
 
-      if (canAddChild) {
+      if (canAddChild && hasPerm(permAdd)) {
         actions.push(
           h(
             UButton,
@@ -378,30 +415,37 @@ const columns: TableColumn<MenuNode>[] = [
         );
       }
 
-      actions.push(
-        h(
-          UButton,
-          {
-            size: "xs",
-            variant: "ghost",
-            icon: "i-heroicons-pencil",
-            color: "info",
-            onClick: () => openEditDialog(menu),
-          },
-          () => "编辑",
-        ),
-        h(
-          UButton,
-          {
-            size: "xs",
-            variant: "ghost",
-            icon: "i-heroicons-trash",
-            color: "error",
-            onClick: () => handleDeleteClick(menu),
-          },
-          () => "删除",
-        ),
-      );
+      if (hasPerm(permModify)) {
+        actions.push(
+          h(
+            UButton,
+            {
+              size: "xs",
+              variant: "ghost",
+              icon: "i-heroicons-pencil",
+              color: "info",
+              onClick: () => openEditDialog(menu),
+            },
+            () => "编辑",
+          ),
+        );
+      }
+
+      if (hasPerm(permDelete)) {
+        actions.push(
+          h(
+            UButton,
+            {
+              size: "xs",
+              variant: "ghost",
+              icon: "i-heroicons-trash",
+              color: "error",
+              onClick: () => handleDeleteClick(menu),
+            },
+            () => "删除",
+          ),
+        );
+      }
 
       return h("div", { class: "flex gap-2 justify-center" }, actions);
     },

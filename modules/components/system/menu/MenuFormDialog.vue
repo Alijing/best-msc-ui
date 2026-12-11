@@ -114,6 +114,27 @@
         </UFormField>
 
         <UFormField
+          v-if="!isDirectory"
+          label="按钮权限"
+          name="permission"
+          orientation="horizontal"
+          :ui="permissionFieldUi"
+          help="声明该菜单可配置的操作；角色授权只能从中勾选"
+        >
+          <div class="flex flex-wrap gap-x-4 gap-y-2 py-1">
+            <UCheckbox
+              v-for="opt in MENU_PERMISSION_OPTIONS"
+              :key="opt.value"
+              :model-value="formData.permission.includes(opt.value)"
+              :label="opt.label"
+              @update:model-value="
+                (val) => togglePermission(opt.value, val === true)
+              "
+            />
+          </div>
+        </UFormField>
+
+        <UFormField
           label="图标"
           name="icon"
           orientation="horizontal"
@@ -203,6 +224,14 @@ const pathFieldUi = {
   error: "!mt-0",
 };
 
+/** 按钮权限字段：多选与说明垂直排列 */
+const permissionFieldUi = {
+  ...fieldUi,
+  container: "flex flex-col items-start gap-1",
+  help: "text-xs text-muted",
+  error: "!mt-0",
+};
+
 const typeRadioItems = MENU_TYPE_OPTIONS.map((item) => ({
   label: item.label,
   value: item.value,
@@ -220,6 +249,8 @@ function createMenuSchema() {
       path: z.string(),
       icon: z.string().optional(),
       permKey: z.string().optional(),
+      // 菜单可配置按钮操作
+      permission: z.array(z.string()),
       sort: z.number().int().min(0).optional(),
       status: z.number().int().min(0).max(1),
       i18ns: z.tuple(
@@ -308,6 +339,7 @@ const formData = reactive<Schema>({
   path: "",
   icon: "",
   permKey: "",
+  permission: [...DEFAULT_MENU_PERMISSIONS],
   sort: 0,
   status: 1,
   i18ns: createEmptyI18ns() as Schema["i18ns"],
@@ -318,6 +350,17 @@ const isDirectory = computed(() => formData.type === MENU_TYPE.DIRECTORY);
 const loading = ref(false);
 const formRef = ref();
 const currentParentId = ref<number | string>(MENU_ROOT_PARENT_ID);
+
+/** 切换某个按钮权限勾选 */
+function togglePermission(value: string, checked: boolean) {
+  if (checked) {
+    if (!formData.permission.includes(value)) {
+      formData.permission = [...formData.permission, value];
+    }
+    return;
+  }
+  formData.permission = formData.permission.filter((item) => item !== value);
+}
 
 function resetForm() {
   const isRoot =
@@ -330,11 +373,26 @@ function resetForm() {
   formData.path = "";
   formData.icon = "";
   formData.permKey = "";
+  formData.permission = isRoot ? [] : [...DEFAULT_MENU_PERMISSIONS];
   formData.sort = 0;
   formData.status = 1;
   formData.i18ns = createEmptyI18ns() as Schema["i18ns"];
   currentParentId.value = props.parentId ?? MENU_ROOT_PARENT_ID;
 }
+
+// 目录强制空按钮权限；切到菜单时若为空则填默认四项
+watch(
+  () => formData.type,
+  (type) => {
+    if (type === MENU_TYPE.DIRECTORY) {
+      formData.permission = [];
+      return;
+    }
+    if (!formData.permission.length) {
+      formData.permission = [...DEFAULT_MENU_PERMISSIONS];
+    }
+  },
+);
 
 watch(
   open,
@@ -354,6 +412,10 @@ watch(
         formData.path = node.path;
         formData.icon = node.icon || "";
         formData.permKey = node.permKey || "";
+        formData.permission =
+          formData.type === MENU_TYPE.DIRECTORY
+            ? []
+            : normalizePermissionList(node.permission);
         formData.sort = node.sort ?? 0;
         formData.status = node.status ?? 1;
         formData.i18ns = createEmptyI18ns().map((emptyI18n) => {
@@ -398,6 +460,11 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         : (props.parentId ?? MENU_ROOT_PARENT_ID),
       icon: event.data.icon || "",
       permKey: event.data.permKey?.trim() || undefined,
+      // 目录不配按钮；菜单提交已声明清单
+      permission:
+        event.data.type === MENU_TYPE.DIRECTORY
+          ? []
+          : normalizePermissionList(event.data.permission),
     };
 
     if (isEdit.value) {

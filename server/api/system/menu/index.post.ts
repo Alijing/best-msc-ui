@@ -43,6 +43,8 @@ const updateMenuSchema = z.object({
     .optional(),
   icon: z.string().optional(),
   permKey: z.string().optional(),
+  /** 菜单可配置按钮操作；目录一般为 [] */
+  permission: z.array(z.string()).nullable().optional(),
   /** 1 目录，2 菜单 */
   type: z.union([z.literal(1), z.literal(2)]).optional(),
   status: z.number().int().min(0).max(1).optional(),
