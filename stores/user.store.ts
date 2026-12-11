@@ -1,7 +1,6 @@
 import { defineStore } from "pinia";
 import type { User, LoginResponse, TokenInfo } from "~/stores/types/user";
 import type { MenuNode } from "~/stores/types/menu";
-import type { ApiResponse } from "~/types/api";
 
 export const useUserStore = defineStore("user", () => {
   const user = ref<User | null>(null);
@@ -10,16 +9,35 @@ export const useUserStore = defineStore("user", () => {
 
   const isLoggedIn = computed(() => !!user.value);
 
+  /** 超管角色直接放行（后端通常也会下发全量 perms） */
+  function isAdminRole() {
+    return (user.value?.roles || []).includes("ADMIN");
+  }
+
   /**
-   * 检查用户是否拥有指定权限
-   * 优先使用 perms 列表检查，管理员角色直接通过
+   * 是否拥有完整权限码（如 sys:user:add）
+   * 数据来自登录 / refresh 的 perms
    */
-  const hasPermission = (permission: string) => {
-    if (!user.value) return false;
-    const userPermissions = permissions.value || [];
-    const userRoles = user.value.roles || [];
-    return userPermissions.includes(permission) || userRoles.includes("ADMIN");
-  };
+  function hasPerm(code: string) {
+    if (!code || !user.value) return false;
+    if (isAdminRole()) return true;
+    return permissions.value.includes(code);
+  }
+
+  /** 是否拥有任一完整权限码 */
+  function hasAnyPerm(...codes: string[]) {
+    if (!codes.length) return true;
+    return codes.some((code) => hasPerm(code));
+  }
+
+  /** 是否同时拥有全部权限码 */
+  function hasAllPerm(...codes: string[]) {
+    if (!codes.length) return true;
+    return codes.every((code) => hasPerm(code));
+  }
+
+  /** @deprecated 使用 hasPerm；保留别名避免旧调用报错 */
+  const hasPermission = hasPerm;
 
   /**
    * 从登录响应中设置用户信息
@@ -36,21 +54,33 @@ export const useUserStore = defineStore("user", () => {
   }
 
   function setUserFromLoginResponse(data: LoginResponse) {
+    const normalizedMenus = (data.menus || []).map(normalizeMenuNode);
+    const normalizedPerms = normalizePermissionList(data.perms);
     user.value = {
       id: data.userId,
       username: data.username,
       nickname: data.nickname,
       avatar: readStoredAvatar(data.userId) || data.avatar,
-      menus: data.menus,
-      perms: data.perms,
+      menus: normalizedMenus,
+      perms: normalizedPerms,
       roles: data.roles,
     };
-    menus.value = data.menus || [];
-    permissions.value = data.perms || [];
+    menus.value = normalizedMenus;
+    permissions.value = normalizedPerms;
+  }
+
+  /** 归一菜单节点上的 permission 字段（兼容旧字符串缓存） */
+  function normalizeMenuNode(node: MenuNode): MenuNode {
+    return {
+      ...node,
+      permission: normalizePermissionList(node.permission),
+      children: node.children?.map(normalizeMenuNode),
+    };
   }
 
   /**
    * 获取当前用户信息（页面刷新时从 Cookie 恢复会话）
+   * 底层走 /auth/refresh，会重建最新 menus / perms
    */
   async function fetchUserInfo() {
     try {
@@ -58,10 +88,16 @@ export const useUserStore = defineStore("user", () => {
       if (response.code === 200 && response.data) {
         setUserFromLoginResponse(response.data as LoginResponse);
       }
+      return response;
     } catch (error) {
       console.error("❌ [fetchUserInfo] 获取用户信息失败:", error);
       throw error;
     }
+  }
+
+  /** 改角色权限后调用：同步最新 perms，不必重登 */
+  async function refreshPerms() {
+    return fetchUserInfo();
   }
 
   /**
@@ -152,7 +188,11 @@ export const useUserStore = defineStore("user", () => {
     menus,
     permissions,
     isLoggedIn,
+    hasPerm,
+    hasAnyPerm,
+    hasAllPerm,
     hasPermission,
+    refreshPerms,
     fetchUserInfo,
     setUserFromLoginResponse,
     uploadAvatar,
