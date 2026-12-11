@@ -8,8 +8,14 @@ import ConfirmDialog from "~/components/ConfirmDialog.vue";
 import type { TableColumn } from "@nuxt/ui";
 
 const tasteVideoStore = useTasteVideoStore();
+const { hasPerm } = usePermission();
 const overlay = useOverlay();
 const toast = useToast();
+
+const permAdd = buildPermCode(PERM_KEY.TASTE, "add");
+const permModify = buildPermCode(PERM_KEY.TASTE, "modify");
+const permDelete = buildPermCode(PERM_KEY.TASTE, "delete");
+const permQuery = buildPermCode(PERM_KEY.TASTE, "query");
 
 const confirmDialog = overlay.create(ConfirmDialog, {
   destroyOnClose: true,
@@ -17,7 +23,7 @@ const confirmDialog = overlay.create(ConfirmDialog, {
 
 const df = new DateFormatter("zh-CN", { dateStyle: "medium" });
 
-const columns: TableColumn<TasteVideo>[] = [
+const columns = computed<TableColumn<TasteVideo>[]>(() => [
   { accessorKey: "number", header: "车牌号" },
   {
     accessorKey: "name",
@@ -106,7 +112,7 @@ const columns: TableColumn<TasteVideo>[] = [
     },
     cell: ({ row }: any) => {
       const video = row.original as TasteVideo;
-      return h("div", { class: "flex gap-2" }, [
+      const buttons = [
         h(
           resolveComponent("UButton"),
           {
@@ -134,40 +140,49 @@ const columns: TableColumn<TasteVideo>[] = [
             " 下载",
           ],
         ),
-        h(
-          resolveComponent("UButton"),
-          {
-            variant: "ghost",
-            size: "sm",
-            color: "success",
-            onClick: () => handleEdit(video),
-          },
-          () => [
-            h(resolveComponent("UIcon"), {
-              name: "i-heroicons-pencil-square-20-solid",
-            }),
-            " 编辑",
-          ],
-        ),
-        h(
-          resolveComponent("UButton"),
-          {
-            variant: "ghost",
-            size: "sm",
-            color: "error",
-            onClick: () => handleDelete(video),
-          },
-          () => [
-            h(resolveComponent("UIcon"), {
-              name: "i-heroicons-trash-20-solid",
-            }),
-            " 删除",
-          ],
-        ),
-      ]);
+      ];
+      if (hasPerm(permModify)) {
+        buttons.push(
+          h(
+            resolveComponent("UButton"),
+            {
+              variant: "ghost",
+              size: "sm",
+              color: "success",
+              onClick: () => handleEdit(video),
+            },
+            () => [
+              h(resolveComponent("UIcon"), {
+                name: "i-heroicons-pencil-square-20-solid",
+              }),
+              " 编辑",
+            ],
+          ),
+        );
+      }
+      if (hasPerm(permDelete)) {
+        buttons.push(
+          h(
+            resolveComponent("UButton"),
+            {
+              variant: "ghost",
+              size: "sm",
+              color: "error",
+              onClick: () => handleDelete(video),
+            },
+            () => [
+              h(resolveComponent("UIcon"), {
+                name: "i-heroicons-trash-20-solid",
+              }),
+              " 删除",
+            ],
+          ),
+        );
+      }
+      return h("div", { class: "flex gap-2" }, buttons);
     },
   },
-] as const;
+]);
 
 const queryForm = ref({
   number: "",
@@ -390,6 +405,7 @@ function handleFormSuccess() {
 
         <div class="flex items-end gap-2">
           <UButton
+            v-if="hasPerm(permQuery)"
             color="primary"
             class="cursor-pointer transition-all duration-150 hover:scale-[1.02] active:scale-[0.98]"
             @click="fetchList"
@@ -416,6 +432,7 @@ function handleFormSuccess() {
           >
         </h3>
         <UButton
+          v-if="hasPerm(permAdd)"
           color="primary"
           class="cursor-pointer transition-all duration-150 hover:scale-[1.02] active:scale-[0.98]"
           @click="handleAdd"

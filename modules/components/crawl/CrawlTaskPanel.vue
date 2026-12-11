@@ -3,6 +3,10 @@ import * as z from "zod";
 import type { FormSubmitEvent } from "@nuxt/ui";
 
 const store = useCrawlStore();
+const { hasPerm } = usePermission();
+
+// 启动采集完整权限码
+const permAdd = buildPermCode(PERM_KEY.CRAWL, "add");
 
 const schema = z.object({
   url: z.string().trim().min(1, "请输入目标网页 URL").url("请输入有效的 URL"),
@@ -130,6 +134,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       </div>
 
       <UButton
+        v-if="hasPerm(permAdd)"
         type="submit"
         icon="i-heroicons-play"
         :loading="store.starting"

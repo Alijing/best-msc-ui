@@ -5,29 +5,35 @@ import type { RowSelectionState } from "@tanstack/vue-table";
 import type { Novel } from "~/stores/types/novel";
 import ConfirmDialog from "~/components/ConfirmDialog.vue";
 
-type NovelRow = Novel & {
-  chapterSize?: number | null;
-};
-
 const novelStore = useNovelStore();
+const { hasPerm } = usePermission();
 const overlay = useOverlay();
 const toast = useToast();
 
+const permAdd = buildPermCode(PERM_KEY.NOVEL, "add");
+const permModify = buildPermCode(PERM_KEY.NOVEL, "modify");
+const permDelete = buildPermCode(PERM_KEY.NOVEL, "delete");
+const permQuery = buildPermCode(PERM_KEY.NOVEL, "query");
+
+// 查询表单
 const queryForm = ref({
   name: "",
 });
 
+// 新增/编辑弹窗是否打开
 const formDialogOpen = ref(false);
+
+// 当前编辑的小说 ID，新增时为 null
 const currentNovelId = ref<string | number | null>(null);
+
+// 表格行选中状态
 const rowSelection = ref<RowSelectionState>({});
+
+// 正在下载的小说 ID，用于按钮 loading
 const downloadingId = ref<string | null>(null);
 
-const rows = computed<NovelRow[]>(() =>
-  novelStore.list.map((item) => ({
-    ...item,
-    chapterSize: novelStore.chapterSizes[String(item.id)],
-  })),
-);
+// 表格数据直接使用列表项（含 chapterSize）
+const rows = computed(() => novelStore.list);
 
 const selectedIds = computed(() =>
   Object.entries(rowSelection.value)
@@ -35,7 +41,7 @@ const selectedIds = computed(() =>
     .map(([id]) => id),
 );
 
-const columns = computed<TableColumn<NovelRow>[]>(() => {
+const columns = computed<TableColumn<Novel>[]>(() => {
   const currentDownloadingId = downloadingId.value;
   const UButton = resolveComponent("UButton");
   const UCheckbox = resolveComponent("UCheckbox");
@@ -136,17 +142,22 @@ const columns = computed<TableColumn<NovelRow>[]>(() => {
       cell: ({ row }) => {
         const novel = row.original;
         const id = String(novel.id);
-        return h("div", { class: "flex gap-1 justify-center" }, [
-          h(
-            UButton,
-            {
-              variant: "ghost",
-              size: "xs",
-              color: "success",
-              onClick: () => handleEdit(novel),
-            },
-            () => [h(UIcon, { name: "i-heroicons-pencil-square-20-solid" }), " 编辑"],
-          ),
+        const buttons = [];
+        if (hasPerm(permModify)) {
+          buttons.push(
+            h(
+              UButton,
+              {
+                variant: "ghost",
+                size: "xs",
+                color: "success",
+                onClick: () => handleEdit(novel),
+              },
+              () => [h(UIcon, { name: "i-heroicons-pencil-square-20-solid" }), " 编辑"],
+            ),
+          );
+        }
+        buttons.push(
           h(
             UButton,
             {
@@ -159,17 +170,22 @@ const columns = computed<TableColumn<NovelRow>[]>(() => {
             },
             () => [h(UIcon, { name: "i-heroicons-arrow-down-tray-20-solid" }), " 下载"],
           ),
-          h(
-            UButton,
-            {
-              variant: "ghost",
-              size: "xs",
-              color: "error",
-              onClick: () => handleDelete(novel),
-            },
-            () => [h(UIcon, { name: "i-heroicons-trash-20-solid" }), " 删除"],
-          ),
-        ]);
+        );
+        if (hasPerm(permDelete)) {
+          buttons.push(
+            h(
+              UButton,
+              {
+                variant: "ghost",
+                size: "xs",
+                color: "error",
+                onClick: () => handleDelete(novel),
+              },
+              () => [h(UIcon, { name: "i-heroicons-trash-20-solid" }), " 删除"],
+            ),
+          );
+        }
+        return h("div", { class: "flex gap-1 justify-center" }, buttons);
       },
     },
   ];
@@ -191,11 +207,9 @@ function safeHref(path: string) {
   return "";
 }
 
+// 格式化章节数量展示
 function formatChapterSize(value: number | null | undefined) {
-  if (value === undefined) {
-    return "…";
-  }
-  if (value === null || Number.isNaN(value)) {
+  if (value === null || value === undefined || Number.isNaN(value)) {
     return "—";
   }
   return String(value);
@@ -219,7 +233,8 @@ function formatDateTime(value: Novel["createTime"]) {
   return String(value);
 }
 
-function getRowId(row: NovelRow) {
+// 表格行唯一标识
+function getRowId(row: Novel) {
   return String(row.id);
 }
 
@@ -425,6 +440,7 @@ async function handleDownload(novel: Novel) {
 
         <div class="flex items-end gap-2">
           <UButton
+            v-if="hasPerm(permQuery)"
             color="primary"
             @click="handleQuery"
           >
@@ -454,6 +470,7 @@ async function handleDownload(novel: Novel) {
         </h2>
         <div class="flex items-center gap-2">
           <UButton
+            v-if="hasPerm(permDelete)"
             color="error"
             variant="outline"
             :disabled="selectedIds.length === 0"
@@ -463,6 +480,7 @@ async function handleDownload(novel: Novel) {
             <span v-if="selectedIds.length">({{ selectedIds.length }})</span>
           </UButton>
           <UButton
+            v-if="hasPerm(permAdd)"
             color="primary"
             @click="handleAdd"
           >

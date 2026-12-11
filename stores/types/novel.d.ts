@@ -15,6 +15,8 @@ export interface Novel {
   id: string | number;
   name: string | null;
   path: string | null;
+  // 章节数量，由列表接口一并返回
+  chapterSize?: number | null;
   creatorId?: string | number | null;
   createTime?: string | number | Array<number> | null;
   revisionTime?: string | number | Array<number> | null;

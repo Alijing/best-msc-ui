@@ -7,6 +7,10 @@ import type { NovelDictItem } from "~/stores/types/novel";
 
 const store = useCrawlStore();
 const toast = useToast();
+const { hasPerm } = usePermission();
+
+// 爬虫模块完整权限码
+const permQuery = buildPermCode(PERM_KEY.CRAWL, "query");
 
 const schema = z.object({
   novelId: z.string().trim().min(1, "请选择小说"),
@@ -186,6 +190,7 @@ onMounted(() => {
         </UFormField>
 
         <UButton
+          v-if="hasPerm(permQuery)"
           type="submit"
           :loading="store.analyzeLoading"
           icon="i-heroicons-magnifying-glass"

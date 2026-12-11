@@ -8,6 +8,11 @@ const emit = defineEmits<{
 const store = useCrawlStore();
 const toast = useToast();
 const overlay = useOverlay();
+const { hasPerm } = usePermission();
+
+// 爬虫任务操作完整权限码
+const permModify = buildPermCode(PERM_KEY.CRAWL, "modify");
+const permDelete = buildPermCode(PERM_KEY.CRAWL, "delete");
 
 const statusLabel: Record<string, string> = {
   pending: "尚未开始",
@@ -175,6 +180,7 @@ async function handleRemove() {
 
     <div class="mt-4 flex flex-wrap gap-2">
       <UButton
+        v-if="hasPerm(permModify)"
         icon="i-heroicons-arrow-down-tray"
         :loading="store.importing"
         :disabled="!canImport || store.importing"
@@ -183,7 +189,7 @@ async function handleRemove() {
         导入到小说
       </UButton>
       <UButton
-        v-if="store.analyzeResult && store.task.status === 'completed'"
+        v-if="store.analyzeResult && store.task.status === 'completed' && hasPerm(permModify)"
         color="neutral"
         variant="outline"
         @click="emit('reconfigure')"
@@ -191,6 +197,7 @@ async function handleRemove() {
         调整参数重新采集
       </UButton>
       <UButton
+        v-if="hasPerm(permDelete)"
         color="error"
         variant="outline"
         :loading="store.removing"

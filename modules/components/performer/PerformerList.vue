@@ -6,11 +6,17 @@ import ConfirmDialog from "~/components/ConfirmDialog.vue";
 import type { TableColumn } from "@nuxt/ui";
 
 const performerStore = usePerformerStore();
+const { hasPerm } = usePermission();
 const overlay = useOverlay();
 const toast = useToast();
 
+const permAdd = buildPermCode(PERM_KEY.PERFORMER, "add");
+const permModify = buildPermCode(PERM_KEY.PERFORMER, "modify");
+const permDelete = buildPermCode(PERM_KEY.PERFORMER, "delete");
+const permQuery = buildPermCode(PERM_KEY.PERFORMER, "query");
+
 // 表格列定义
-const columns: TableColumn<Performer>[] = [
+const columns = computed<TableColumn<Performer>[]>(() => [
   { accessorKey: "name", header: "演员姓名" },
   { accessorKey: "enUsName", header: "英文名" },
   {
@@ -90,41 +96,49 @@ const columns: TableColumn<Performer>[] = [
     },
     cell: ({ row }: any) => {
       const performer = row.original as Performer;
-      return h("div", { class: "flex gap-2 justify-center" }, [
-        h(
-          resolveComponent("UButton"),
-          {
-            variant: "ghost",
-            size: "xs",
-            color: "success",
-            onClick: () => handleEdit(performer),
-          },
-          () => [
-            h(resolveComponent("UIcon"), {
-              name: "i-heroicons-pencil-square-20-solid",
-            }),
-            " 编辑",
-          ],
-        ),
-        h(
-          resolveComponent("UButton"),
-          {
-            variant: "ghost",
-            size: "xs",
-            color: "error",
-            onClick: () => handleDelete(performer),
-          },
-          () => [
-            h(resolveComponent("UIcon"), {
-              name: "i-heroicons-trash-20-solid",
-            }),
-            " 删除",
-          ],
-        ),
-      ]);
+      const buttons = [];
+      if (hasPerm(permModify)) {
+        buttons.push(
+          h(
+            resolveComponent("UButton"),
+            {
+              variant: "ghost",
+              size: "xs",
+              color: "success",
+              onClick: () => handleEdit(performer),
+            },
+            () => [
+              h(resolveComponent("UIcon"), {
+                name: "i-heroicons-pencil-square-20-solid",
+              }),
+              " 编辑",
+            ],
+          ),
+        );
+      }
+      if (hasPerm(permDelete)) {
+        buttons.push(
+          h(
+            resolveComponent("UButton"),
+            {
+              variant: "ghost",
+              size: "xs",
+              color: "error",
+              onClick: () => handleDelete(performer),
+            },
+            () => [
+              h(resolveComponent("UIcon"), {
+                name: "i-heroicons-trash-20-solid",
+              }),
+              " 删除",
+            ],
+          ),
+        );
+      }
+      return h("div", { class: "flex gap-2 justify-center" }, buttons);
     },
   },
-] as const;
+]);
 
 // 查询条件
 const queryForm = ref({
@@ -243,6 +257,7 @@ function handleFormSuccess() {
 
         <div class="flex items-end gap-2">
           <UButton
+            v-if="hasPerm(permQuery)"
             color="primary"
             class="cursor-pointer transition-all duration-150 hover:scale-[1.02] active:scale-[0.98]"
             @click="handleQuery"
@@ -272,6 +287,7 @@ function handleFormSuccess() {
           </span>
         </h2>
         <UButton
+          v-if="hasPerm(permAdd)"
           color="primary"
           icon="i-lucide-plus"
           class="cursor-pointer transition-all duration-150 hover:scale-[1.02] active:scale-[0.98]"

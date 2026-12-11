@@ -10,7 +10,6 @@ export interface NovelState {
   total: number;
   loading: boolean;
   query: NovelQuery;
-  chapterSizes: Record<string, number | null>;
 }
 
 export const useNovelStore = defineStore("novel", () => {
@@ -23,11 +22,9 @@ export const useNovelStore = defineStore("novel", () => {
       pageSize: 10,
       name: undefined,
     },
-    chapterSizes: {},
   }));
 
-  let chapterSizeGeneration = 0;
-
+  // 获取小说列表
   async function fetchList(query?: Partial<NovelQuery>) {
     try {
       if (query) {
@@ -54,7 +51,6 @@ export const useNovelStore = defineStore("novel", () => {
       if (response.code === 200) {
         state.value.list = response.data?.list ?? [];
         state.value.total = response.data?.total ?? 0;
-        void loadChapterSizes(state.value.list);
       }
     } catch (error) {
       console.error("[NovelStore] 获取小说列表失败:", error);
@@ -64,53 +60,10 @@ export const useNovelStore = defineStore("novel", () => {
     }
   }
 
+  // 刷新列表
   async function refreshList() {
-    chapterSizeGeneration += 1;
-    state.value.chapterSizes = {};
     await invalidateQuery(queryKeys.novel.all);
     await fetchList();
-  }
-
-  async function loadChapterSizes(novels: Novel[]) {
-    const generation = chapterSizeGeneration;
-    const pending = novels.filter((item) => {
-      const key = String(item.id);
-      return !(key in state.value.chapterSizes);
-    });
-    const queue = [...pending];
-    const workers = Array.from({ length: Math.min(4, queue.length) }, async () => {
-      while (queue.length > 0) {
-        const novel = queue.shift();
-        if (!novel || generation !== chapterSizeGeneration) {
-          return;
-        }
-        const key = String(novel.id);
-        if (key in state.value.chapterSizes) {
-          continue;
-        }
-        try {
-          const response = await clientApiFetch<number>(
-            `/api/book/novel/${key}/chapters/size`,
-          );
-          if (generation !== chapterSizeGeneration) {
-            return;
-          }
-          state.value.chapterSizes = {
-            ...state.value.chapterSizes,
-            [key]: response.code === 200 ? Number(response.data ?? 0) : null,
-          };
-        } catch (error) {
-          console.error("[NovelStore] 获取章节数失败:", error);
-          if (generation === chapterSizeGeneration) {
-            state.value.chapterSizes = {
-              ...state.value.chapterSizes,
-              [key]: null,
-            };
-          }
-        }
-      }
-    });
-    await Promise.all(workers);
   }
 
   async function fetchNovelById(id: string | number): Promise<Novel | null> {
@@ -177,7 +130,6 @@ export const useNovelStore = defineStore("novel", () => {
     total: computed(() => state.value.total),
     loading: computed(() => state.value.loading),
     query: computed(() => state.value.query),
-    chapterSizes: computed(() => state.value.chapterSizes),
     fetchList,
     fetchNovelById,
     createNovel,
