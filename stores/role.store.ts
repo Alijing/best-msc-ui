@@ -12,15 +12,15 @@ import type {
   RoleRequest,
 } from "~/stores/types/role";
 
-/** 操作权限字典编码 */
+/** 操作权限字典编码（仅用于展示标签，候选以节点 availablePermissions 为准） */
 export const ROLE_MENU_PERM_DICT_CODE = "sys_menu_permission";
 
-const DEFAULT_PERM_OPTIONS: RolePermOption[] = [
-  { label: "查询", value: "query" },
-  { label: "新增", value: "add" },
-  { label: "修改", value: "modify" },
-  { label: "删除", value: "delete" },
-];
+const DEFAULT_PERM_OPTIONS: RolePermOption[] = MENU_PERMISSION_OPTIONS.map(
+  (item) => ({
+    label: item.label,
+    value: item.value,
+  }),
+);
 
 export interface RoleState {
   list: Role[];
@@ -278,7 +278,8 @@ export const useRoleStore = defineStore("role", () => {
   }
 
   /**
-   * 操作权限选项：字典 sys_menu_permission，失败则用枚举兜底
+   * 操作权限标签：字典 sys_menu_permission，失败则用本地枚举。
+   * 勾选候选以角色树节点 availablePermissions 为准。
    */
   async function fetchPermOptions(): Promise<RolePermOption[]> {
     try {

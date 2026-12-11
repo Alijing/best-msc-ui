@@ -17,6 +17,9 @@ interface LocalMenuNode {
   name: string
   type?: MenuType | null
   checked: boolean
+  /** 该菜单可勾选的操作候选（来自菜单配置） */
+  availablePermissions: string[]
+  /** 已勾选回显 */
   permissions: string[]
   children: LocalMenuNode[]
 }
@@ -130,10 +133,14 @@ const columns: TableColumn<LocalMenuNode>[] = [
       if (isDirectory(node)) {
         return renderDirectoryPerms(node)
       }
+      const options = resolveNodePermOptions(node)
+      if (!options.length) {
+        return h('span', { class: 'text-xs text-muted' }, '未配置按钮权限')
+      }
       return h(
         'div',
         { class: 'flex flex-wrap gap-x-3 gap-y-1 py-1' },
-        permOptions.value.map((opt) =>
+        options.map((opt) =>
           h(UCheckbox, {
             modelValue: node.permissions.includes(opt.value),
             label: opt.label,
@@ -154,9 +161,13 @@ function renderDirectoryPerms(node: LocalMenuNode) {
   if (!leaves.length) {
     return h('span', { class: 'text-xs text-muted' }, '无下级菜单')
   }
+  const options = resolveDirectoryPermOptions(node)
+  if (!options.length) {
+    return h('span', { class: 'text-xs text-muted' }, '下级未配置按钮权限')
+  }
   return h('div', { class: 'flex flex-col gap-1 py-1' }, [
     h('div', { class: 'flex flex-wrap gap-x-3 gap-y-1' },
-      permOptions.value.map((opt) =>
+      options.map((opt) =>
         h(UCheckbox, {
           modelValue: directoryPermState(node, opt.value),
           label: opt.label,
@@ -167,8 +178,31 @@ function renderDirectoryPerms(node: LocalMenuNode) {
         })
       )
     ),
-    h('span', { class: 'text-xs text-muted' }, '勾选后同步到全部下级菜单')
+    h('span', { class: 'text-xs text-muted' }, '勾选后仅同步到声明了该操作的下级菜单')
   ])
+}
+
+/** 按节点 availablePermissions 生成带标签的选项 */
+function resolveNodePermOptions(node: LocalMenuNode): RolePermOption[] {
+  return node.availablePermissions
+    .map((value) => {
+      const hit = permOptions.value.find((opt) => opt.value === value)
+      return hit ?? { label: value, value }
+    })
+}
+
+/** 目录批量候选：下级叶子 availablePermissions 的并集 */
+function resolveDirectoryPermOptions(node: LocalMenuNode): RolePermOption[] {
+  const values = new Set<string>()
+  for (const leaf of collectLeaves(node)) {
+    for (const value of leaf.availablePermissions) {
+      values.add(value)
+    }
+  }
+  return [...values].map((value) => {
+    const hit = permOptions.value.find((opt) => opt.value === value)
+    return hit ?? { label: value, value }
+  })
 }
 
 watch(open, async (visible) => {
@@ -213,13 +247,24 @@ function toLocalTree(nodes: RoleMenuTreeNode[] | null | undefined): LocalMenuNod
         ? node.type
         : undefined
     const directory = isMenuDirectory(type, children)
+    const availablePermissions = directory
+      ? []
+      : normalizePermissionList(node.availablePermissions)
+    const selected = directory
+      ? []
+      : normalizePermissionList(node.permissions).filter((item) =>
+          availablePermissions.length
+            ? availablePermissions.includes(item)
+            : true,
+        )
     return {
       id: String(node.id),
       parentId: node.parentId == null ? null : String(node.parentId),
       name: node.name,
       type,
       checked: Boolean(node.checked),
-      permissions: directory ? [] : [...(node.permissions ?? [])],
+      availablePermissions,
+      permissions: selected,
       children
     }
   })
@@ -294,7 +339,10 @@ function directoryPermState(
   node: LocalMenuNode,
   value: string
 ): boolean | 'indeterminate' {
-  const leaves = collectLeaves(node).filter((l) => l.checked)
+  // 只统计声明了该操作的已勾选叶子
+  const leaves = collectLeaves(node).filter(
+    (l) => l.checked && l.availablePermissions.includes(value),
+  )
   if (!leaves.length) return false
   const hit = leaves.filter((l) => l.permissions.includes(value)).length
   if (hit === 0) return false
@@ -354,6 +402,7 @@ function toggleMenu(id: string, checked: boolean) {
 function toggleLeafPerm(id: string, value: string, on: boolean) {
   const node = nodeMap.value.get(id)
   if (!node || isDirectory(node)) return
+  if (!node.availablePermissions.includes(value)) return
   if (on) {
     if (!node.checked) {
       node.checked = true
@@ -368,7 +417,7 @@ function toggleLeafPerm(id: string, value: string, on: boolean) {
   bump()
 }
 
-/** 目录上的操作权限：批量同步到全部下级叶子菜单 */
+/** 目录上的操作权限：仅同步到声明了该操作的下级叶子 */
 function toggleDirectoryPerm(id: string, value: string, on: boolean) {
   const node = nodeMap.value.get(id)
   if (!node || !isDirectory(node)) return
@@ -379,7 +428,9 @@ function toggleDirectoryPerm(id: string, value: string, on: boolean) {
     ensureAncestors(id)
   }
 
-  const leaves = collectLeaves(node)
+  const leaves = collectLeaves(node).filter((leaf) =>
+    leaf.availablePermissions.includes(value),
+  )
   for (const leaf of leaves) {
     if (on) {
       leaf.checked = true
@@ -532,7 +583,7 @@ async function handleSave() {
         </div>
 
         <p class="text-sm text-muted">
-          目录只控制侧栏可见；目录上勾选操作权限会批量同步到下级菜单。菜单可单独设置操作权限；仅勾选菜单表示仅可见。
+          目录只控制侧栏可见；目录上勾选操作权限会同步到已声明该操作的下级菜单。菜单候选取自菜单配置；仅勾选菜单表示仅可见。
         </p>
 
         <div class="relative min-h-[320px] max-h-[60vh] overflow-auto rounded-md border border-default">

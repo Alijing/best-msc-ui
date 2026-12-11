@@ -47,6 +47,8 @@ export interface RoleMenuTreeNode {
   /** 1 目录，2 菜单 */
   type?: 1 | 2 | null
   checked: boolean
+  /** 可勾选候选，来自菜单配置的 permission */
+  availablePermissions?: string[] | null
   /** 已选操作权限，如 ["query","add"]；仅菜单可见时为空数组；目录应为空 */
   permissions: string[]
   children?: RoleMenuTreeNode[] | null
