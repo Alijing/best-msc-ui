@@ -9,8 +9,14 @@ import ConfirmDialog from "~/components/ConfirmDialog.vue";
 const ROOT_PARENT_ID = "-1";
 
 const departmentStore = useDepartmentStore();
+const { hasPerm } = usePermission();
 const overlay = useOverlay();
 const toast = useToast();
+
+const permAdd = buildPermCode(PERM_KEY.DEPARTMENT, "add");
+const permModify = buildPermCode(PERM_KEY.DEPARTMENT, "modify");
+const permDelete = buildPermCode(PERM_KEY.DEPARTMENT, "delete");
+const permQuery = buildPermCode(PERM_KEY.DEPARTMENT, "query");
 
 const keyword = ref("");
 const expanded = ref<ExpandedState>({});
@@ -137,47 +143,59 @@ function renderRemarks(remarks: string | null | undefined) {
 }
 
 function renderActions(item: DepartmentNode) {
-  return h("div", { class: "flex justify-center gap-1" }, [
-    h(
-      UButton,
-      {
-        variant: "ghost",
-        size: "xs",
-        color: "primary",
-        onClick: () => handleAdd(item),
-      },
-      () => [
-        h(UIcon, { name: "i-heroicons-plus-20-solid" }),
-        " 下级",
-      ],
-    ),
-    h(
-      UButton,
-      {
-        variant: "ghost",
-        size: "xs",
-        color: "success",
-        onClick: () => handleEdit(item),
-      },
-      () => [
-        h(UIcon, { name: "i-heroicons-pencil-square-20-solid" }),
-        " 编辑",
-      ],
-    ),
-    h(
-      UButton,
-      {
-        variant: "ghost",
-        size: "xs",
-        color: "error",
-        onClick: () => handleDelete(item),
-      },
-      () => [
-        h(UIcon, { name: "i-heroicons-trash-20-solid" }),
-        " 删除",
-      ],
-    ),
-  ]);
+  const buttons = [];
+  if (hasPerm(permAdd)) {
+    buttons.push(
+      h(
+        UButton,
+        {
+          variant: "ghost",
+          size: "xs",
+          color: "primary",
+          onClick: () => handleAdd(item),
+        },
+        () => [
+          h(UIcon, { name: "i-heroicons-plus-20-solid" }),
+          " 下级",
+        ],
+      ),
+    );
+  }
+  if (hasPerm(permModify)) {
+    buttons.push(
+      h(
+        UButton,
+        {
+          variant: "ghost",
+          size: "xs",
+          color: "success",
+          onClick: () => handleEdit(item),
+        },
+        () => [
+          h(UIcon, { name: "i-heroicons-pencil-square-20-solid" }),
+          " 编辑",
+        ],
+      ),
+    );
+  }
+  if (hasPerm(permDelete)) {
+    buttons.push(
+      h(
+        UButton,
+        {
+          variant: "ghost",
+          size: "xs",
+          color: "error",
+          onClick: () => handleDelete(item),
+        },
+        () => [
+          h(UIcon, { name: "i-heroicons-trash-20-solid" }),
+          " 删除",
+        ],
+      ),
+    );
+  }
+  return h("div", { class: "flex justify-center gap-1" }, buttons);
 }
 
 function getRowId(row: DepartmentNode) {
@@ -315,6 +333,7 @@ defineExpose({
 
         <div class="flex items-end gap-2">
           <UButton
+            v-if="hasPerm(permQuery)"
             color="primary"
             @click="handleQuery"
           >
@@ -349,6 +368,7 @@ defineExpose({
           </span>
         </h2>
         <UButton
+          v-if="hasPerm(permAdd)"
           color="primary"
           @click="handleAdd()"
         >

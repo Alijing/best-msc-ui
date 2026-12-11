@@ -10,8 +10,14 @@ const props = defineProps<{
 }>();
 
 const dictStore = useDictStore();
+const { hasPerm } = usePermission();
 const overlay = useOverlay();
 const toast = useToast();
+
+const permAdd = buildPermCode(PERM_KEY.DICT, "add");
+const permModify = buildPermCode(PERM_KEY.DICT, "modify");
+const permDelete = buildPermCode(PERM_KEY.DICT, "delete");
+const permQuery = buildPermCode(PERM_KEY.DICT, "query");
 
 const queryForm = ref({
   val: "",
@@ -129,28 +135,36 @@ function renderFlag(value: number) {
 }
 
 function renderActions(item: DictItemRecord) {
-  return h("div", { class: "flex justify-center gap-1" }, [
-    h(UButton, {
-      variant: "ghost",
-      size: "xs",
-      color: "success",
-      disabled: item.allowMdf === 0,
-      onClick: () => handleEdit(item),
-    }, () => [
-      h(UIcon, { name: "i-heroicons-pencil-square-20-solid" }),
-      " 编辑",
-    ]),
-    h(UButton, {
-      variant: "ghost",
-      size: "xs",
-      color: "error",
-      disabled: item.allowDel === 0,
-      onClick: () => handleDelete(item),
-    }, () => [
-      h(UIcon, { name: "i-heroicons-trash-20-solid" }),
-      " 删除",
-    ]),
-  ]);
+  const buttons = [];
+  if (hasPerm(permModify)) {
+    buttons.push(
+      h(UButton, {
+        variant: "ghost",
+        size: "xs",
+        color: "success",
+        disabled: item.allowMdf === 0,
+        onClick: () => handleEdit(item),
+      }, () => [
+        h(UIcon, { name: "i-heroicons-pencil-square-20-solid" }),
+        " 编辑",
+      ]),
+    );
+  }
+  if (hasPerm(permDelete)) {
+    buttons.push(
+      h(UButton, {
+        variant: "ghost",
+        size: "xs",
+        color: "error",
+        disabled: item.allowDel === 0,
+        onClick: () => handleDelete(item),
+      }, () => [
+        h(UIcon, { name: "i-heroicons-trash-20-solid" }),
+        " 删除",
+      ]),
+    );
+  }
+  return h("div", { class: "flex justify-center gap-1" }, buttons);
 }
 
 function formatSort(value: DictItemRecord["sort"]) {
@@ -322,6 +336,7 @@ async function handleBatchDelete() {
         </UFormField>
         <div class="flex items-end gap-2">
           <UButton
+            v-if="hasPerm(permQuery)"
             color="primary"
             @click="loadList"
           >
@@ -351,6 +366,7 @@ async function handleBatchDelete() {
         </h2>
         <div class="flex items-center gap-2">
           <UButton
+            v-if="hasPerm(permDelete)"
             color="error"
             variant="outline"
             :disabled="selectedIds.length === 0"
@@ -360,6 +376,7 @@ async function handleBatchDelete() {
             <span v-if="selectedIds.length">({{ selectedIds.length }})</span>
           </UButton>
           <UButton
+            v-if="hasPerm(permAdd)"
             color="primary"
             @click="handleAdd"
           >

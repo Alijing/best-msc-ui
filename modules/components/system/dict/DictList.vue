@@ -6,8 +6,14 @@ import type { DictRecord } from "~/stores/types/dict";
 import ConfirmDialog from "~/components/ConfirmDialog.vue";
 
 const dictStore = useDictStore();
+const { hasPerm } = usePermission();
 const overlay = useOverlay();
 const toast = useToast();
+
+const permAdd = buildPermCode(PERM_KEY.DICT, "add");
+const permModify = buildPermCode(PERM_KEY.DICT, "modify");
+const permDelete = buildPermCode(PERM_KEY.DICT, "delete");
+const permQuery = buildPermCode(PERM_KEY.DICT, "query");
 
 const queryForm = ref({
   code: "",
@@ -37,7 +43,7 @@ const UCheckbox = resolveComponent("UCheckbox");
 const UIcon = resolveComponent("UIcon");
 const UTooltip = resolveComponent("UTooltip");
 
-const columns: TableColumn<DictRecord>[] = [
+const columns = computed<TableColumn<DictRecord>[]>(() => [
   {
     id: "select",
     header: ({ table }) =>
@@ -133,7 +139,9 @@ const columns: TableColumn<DictRecord>[] = [
           }),
           " 字典项",
         ]),
-        h(UButton, {
+      ];
+      if (hasPerm(permModify)) {
+        buttons.push(h(UButton, {
           variant: "ghost",
           size: "xs",
           color: "success",
@@ -141,9 +149,9 @@ const columns: TableColumn<DictRecord>[] = [
         }, () => [
           h(UIcon, { name: "i-heroicons-pencil-square-20-solid" }),
           " 编辑",
-        ]),
-      ];
-      if (dict.type !== 0) {
+        ]));
+      }
+      if (dict.type !== 0 && hasPerm(permDelete)) {
         buttons.push(h(UButton, {
           variant: "ghost",
           size: "xs",
@@ -157,7 +165,7 @@ const columns: TableColumn<DictRecord>[] = [
       return h("div", { class: "flex justify-center gap-1" }, buttons);
     },
   },
-];
+]);
 
 onMounted(() => {
   void loadList();
@@ -338,6 +346,7 @@ async function handleBatchDelete() {
         </UFormField>
         <div class="flex items-end gap-2">
           <UButton
+            v-if="hasPerm(permQuery)"
             color="primary"
             @click="loadList"
           >
@@ -367,6 +376,7 @@ async function handleBatchDelete() {
         </h2>
         <div class="flex items-center gap-2">
           <UButton
+            v-if="hasPerm(permDelete)"
             color="error"
             variant="outline"
             :disabled="selectedIds.length === 0"
@@ -376,6 +386,7 @@ async function handleBatchDelete() {
             <span v-if="selectedIds.length">({{ selectedIds.length }})</span>
           </UButton>
           <UButton
+            v-if="hasPerm(permAdd)"
             color="primary"
             @click="handleAdd"
           >

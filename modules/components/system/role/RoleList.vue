@@ -5,11 +5,17 @@ import RoleFormDialog from './RoleFormDialog.vue'
 import RoleMenuPermDialog from './RoleMenuPermDialog.vue'
 
 const roleStore = useRoleStore()
+const { hasPerm, refreshPerms } = usePermission()
 const overlay = useOverlay()
 const toast = useToast()
 
+const permAdd = buildPermCode(PERM_KEY.ROLE, 'add')
+const permModify = buildPermCode(PERM_KEY.ROLE, 'modify')
+const permDelete = buildPermCode(PERM_KEY.ROLE, 'delete')
+const permQuery = buildPermCode(PERM_KEY.ROLE, 'query')
+
 // 表格列定义
-const columns: TableColumn<Role>[] = [
+const columns = computed<TableColumn<Role>[]>(() => [
   { accessorKey: 'name', header: '角色名称' },
   { accessorKey: 'code', header: '角色编码' },
   {
@@ -75,44 +81,52 @@ const columns: TableColumn<Role>[] = [
     },
     cell: ({ row }: any) => {
       const role = row.original as Role
-      return h('div', { class: 'flex gap-1 justify-center flex-wrap' }, [
-        h(
-          resolveComponent('UButton'),
-          {
-            variant: 'ghost',
-            size: 'xs',
-            color: 'primary',
-            onClick: () => handleMenuPerm(role)
-          },
-          () => [h(resolveComponent('UIcon'), { name: 'i-heroicons-key-20-solid' }), ' 权限']
-        ),
-        h(
-          resolveComponent('UButton'),
-          {
-            variant: 'ghost',
-            size: 'xs',
-            color: 'success',
-            onClick: () => handleEdit(role)
-          },
-          () => [
-            h(resolveComponent('UIcon'), { name: 'i-heroicons-pencil-square-20-solid' }),
-            ' 编辑'
-          ]
-        ),
-        h(
-          resolveComponent('UButton'),
-          {
-            variant: 'ghost',
-            size: 'xs',
-            color: 'error',
-            onClick: () => handleDelete(role)
-          },
-          () => [h(resolveComponent('UIcon'), { name: 'i-heroicons-trash-20-solid' }), ' 删除']
+      const buttons = []
+      if (hasPerm(permModify)) {
+        buttons.push(
+          h(
+            resolveComponent('UButton'),
+            {
+              variant: 'ghost',
+              size: 'xs',
+              color: 'primary',
+              onClick: () => handleMenuPerm(role)
+            },
+            () => [h(resolveComponent('UIcon'), { name: 'i-heroicons-key-20-solid' }), ' 权限']
+          ),
+          h(
+            resolveComponent('UButton'),
+            {
+              variant: 'ghost',
+              size: 'xs',
+              color: 'success',
+              onClick: () => handleEdit(role)
+            },
+            () => [
+              h(resolveComponent('UIcon'), { name: 'i-heroicons-pencil-square-20-solid' }),
+              ' 编辑'
+            ]
+          )
         )
-      ])
+      }
+      if (hasPerm(permDelete)) {
+        buttons.push(
+          h(
+            resolveComponent('UButton'),
+            {
+              variant: 'ghost',
+              size: 'xs',
+              color: 'error',
+              onClick: () => handleDelete(role)
+            },
+            () => [h(resolveComponent('UIcon'), { name: 'i-heroicons-trash-20-solid' }), ' 删除']
+          )
+        )
+      }
+      return h('div', { class: 'flex gap-1 justify-center flex-wrap' }, buttons)
     }
   }
-] as const
+])
 
 // 查询条件
 const queryForm = ref({
@@ -223,6 +237,15 @@ async function handleDelete(role: Role) {
 function handleFormSuccess() {
   fetchList()
 }
+
+/** 角色菜单授权变更后刷新当前登录态 perms（不必重登） */
+async function handleMenuPermSuccess() {
+  try {
+    await refreshPerms()
+  } catch (error) {
+    console.warn('[RoleList] 刷新权限失败，请手动刷新页面', error)
+  }
+}
 </script>
 
 <template>
@@ -265,6 +288,7 @@ function handleFormSuccess() {
 
         <div class="flex items-end gap-2">
           <UButton
+            v-if="hasPerm(permQuery)"
             color="primary"
             @click="handleQuery"
           >
@@ -293,6 +317,7 @@ function handleFormSuccess() {
           </span>
         </h2>
         <UButton
+          v-if="hasPerm(permAdd)"
           color="primary"
           @click="handleAdd"
         >
@@ -358,6 +383,7 @@ function handleFormSuccess() {
     <RoleMenuPermDialog
       v-model:open="menuPermOpen"
       :role="menuPermRole"
+      @success="handleMenuPermSuccess"
     />
   </div>
 </template>

@@ -6,10 +6,16 @@ import ConfirmDialog from "~/components/ConfirmDialog.vue";
 
 const userManageStore = useUserManageStore();
 const userStore = useUserStore();
+const { hasPerm } = usePermission();
 const overlay = useOverlay();
 const toast = useToast();
 
-const columns: TableColumn<ManagedUser>[] = [
+const permAdd = buildPermCode(PERM_KEY.USER, "add");
+const permModify = buildPermCode(PERM_KEY.USER, "modify");
+const permDelete = buildPermCode(PERM_KEY.USER, "delete");
+const permQuery = buildPermCode(PERM_KEY.USER, "query");
+
+const columns = computed<TableColumn<ManagedUser>[]>(() => [
   { accessorKey: "account", header: "账号" },
   {
     accessorKey: "name",
@@ -44,41 +50,49 @@ const columns: TableColumn<ManagedUser>[] = [
     },
     cell: ({ row }) => {
       const user = row.original;
-      return h("div", { class: "flex gap-2 justify-center" }, [
-        h(
-          resolveComponent("UButton"),
-          {
-            variant: "ghost",
-            size: "xs",
-            color: "success",
-            onClick: () => handleEdit(user),
-          },
-          () => [
-            h(resolveComponent("UIcon"), {
-              name: "i-heroicons-pencil-square-20-solid",
-            }),
-            " 编辑",
-          ],
-        ),
-        h(
-          resolveComponent("UButton"),
-          {
-            variant: "ghost",
-            size: "xs",
-            color: "error",
-            onClick: () => handleDelete(user),
-          },
-          () => [
-            h(resolveComponent("UIcon"), {
-              name: "i-heroicons-trash-20-solid",
-            }),
-            " 删除",
-          ],
-        ),
-      ]);
+      const buttons = [];
+      if (hasPerm(permModify)) {
+        buttons.push(
+          h(
+            resolveComponent("UButton"),
+            {
+              variant: "ghost",
+              size: "xs",
+              color: "success",
+              onClick: () => handleEdit(user),
+            },
+            () => [
+              h(resolveComponent("UIcon"), {
+                name: "i-heroicons-pencil-square-20-solid",
+              }),
+              " 编辑",
+            ],
+          ),
+        );
+      }
+      if (hasPerm(permDelete)) {
+        buttons.push(
+          h(
+            resolveComponent("UButton"),
+            {
+              variant: "ghost",
+              size: "xs",
+              color: "error",
+              onClick: () => handleDelete(user),
+            },
+            () => [
+              h(resolveComponent("UIcon"), {
+                name: "i-heroicons-trash-20-solid",
+              }),
+              " 删除",
+            ],
+          ),
+        );
+      }
+      return h("div", { class: "flex gap-2 justify-center" }, buttons);
     },
   },
-];
+]);
 
 const queryForm = ref({
   account: "",
@@ -257,6 +271,7 @@ async function handleDelete(user: ManagedUser) {
 
         <div class="flex items-end gap-2">
           <UButton
+            v-if="hasPerm(permQuery)"
             color="primary"
             @click="handleQuery"
           >
@@ -285,6 +300,7 @@ async function handleDelete(user: ManagedUser) {
           </span>
         </h2>
         <UButton
+          v-if="hasPerm(permAdd)"
           color="primary"
           @click="handleAdd"
         >
