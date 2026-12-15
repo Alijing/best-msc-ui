@@ -71,6 +71,13 @@ export const queryKeys = {
     menuPerm: (roleId: string | number) =>
       ["role", "menu-perm", String(roleId)] as const,
   },
+  operLog: {
+    all: ["oper-log"] as const,
+    list: (query: object) => ["oper-log", "list", query] as const,
+    detail: (id: string | number) =>
+      ["oper-log", "detail", String(id)] as const,
+    stats: ["oper-log", "stats"] as const,
+  },
   user: {
     all: ["user-manage"] as const,
     list: (query: object) => ["user-manage", "list", query] as const,

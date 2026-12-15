@@ -11,6 +11,8 @@ export const PERM_KEY = {
   MENU: "sys:menu:mgt",
   DEPARTMENT: "sys:department:mgt",
   DICT: "sys:dict:mgt",
+  /** 操作日志 */
+  OPER_LOG: "sys:operlog:mgt",
   PERFORMER: "video:performer",
   /** 情趣视频 */
   TASTE: "video:list",
