@@ -202,6 +202,8 @@ const modelValue = shallowRef<{
 const formDialogOpen = ref(false);
 const previewDialogOpen = ref(false);
 const currentVideoId = ref<string | number | null>(null);
+// 预览弹窗展示用的车牌号
+const currentVideoNumber = ref<string | null>(null);
 
 onMounted(async () => {
   await tasteVideoStore.fetchPerformerDict();
@@ -263,6 +265,7 @@ function handleEdit(video: TasteVideo) {
 
 function handlePreview(video: TasteVideo) {
   currentVideoId.value = video.id;
+  currentVideoNumber.value = video.number;
   previewDialogOpen.value = true;
 }
 
@@ -454,7 +457,7 @@ function handleFormSuccess() {
           loading-animation="elastic"
           :columns="columns"
           :data="tasteVideoStore.list || []"
-          :virtualize="listTableVirtualize"
+          :sticky="listTableSticky"
           class="flex-1 min-h-0"
           :ui="{
             root: listTableRootClass,
@@ -499,6 +502,7 @@ function handleFormSuccess() {
     <TasteVideoPreviewDialog
       v-model:open="previewDialogOpen"
       :video-id="currentVideoId"
+      :video-number="currentVideoNumber"
     />
   </div>
 </template>

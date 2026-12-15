@@ -319,9 +319,10 @@ export const useTasteVideoStore = defineStore("tasteVideo", () => {
       console.log("[TasteVideoStore] 获取预览图片:", response);
 
       if (response.code === 200) {
-        state.value.previewImages = (
-          response.data as unknown as string[]
-        ).filter((img) => img);
+        // whatslink 需经服务端代理（带原站 Referer），否则浏览器直连会 429
+        state.value.previewImages = (response.data as unknown as string[])
+          .filter((img) => img)
+          .map((img) => toDisplayImageUrl(img));
       }
     } catch (error: unknown) {
       console.error("[TasteVideoStore] 获取预览图片失败:", error);

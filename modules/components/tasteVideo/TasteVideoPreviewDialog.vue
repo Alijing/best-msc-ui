@@ -4,8 +4,11 @@ import { watch } from 'vue'
 const open = defineModel<boolean>('open', { default: false })
 const props = withDefaults(defineProps<{
   videoId?: string | number | null
+  // 车牌号，用于弹窗标题展示
+  videoNumber?: string | null
 }>(), {
-  videoId: null
+  videoId: null,
+  videoNumber: null
 })
 
 const tasteVideoStore = useTasteVideoStore()
@@ -13,6 +16,11 @@ const tasteVideoStore = useTasteVideoStore()
 const currentImageIndex = ref(0)
 const zoomed = ref(false)
 const failed = ref<Record<number, boolean>>({})
+
+// 弹窗标题：有车牌号时带上车牌号
+const dialogTitle = computed(() =>
+  props.videoNumber ? `视频图片预览 · ${props.videoNumber}` : '视频图片预览'
+)
 
 watch(open, (newVal) => {
   if (newVal && props.videoId) {
@@ -81,7 +89,7 @@ onUnmounted(() => {
 <template>
   <UModal
     v-model:open="open"
-    title="视频图片预览"
+    :title="dialogTitle"
     :dismissible="!zoomed"
     :ui="{
       content: zoomed ? 'max-w-none w-screen h-screen rounded-none' : 'max-w-4xl w-full',
