@@ -5,7 +5,8 @@ export const DICT_STALE_MS = 5 * 60_000;
 
 export const listTableRootClass = "max-h-[calc(100vh-430px)] overflow-auto";
 
-export const listTableVirtualize = { estimateSize: 64, overscan: 8 };
+/** 列表表头固定（Nuxt UI sticky 与 virtualize 互斥，分页列表优先 sticky） */
+export const listTableSticky = "header" as const;
 
 export function getQueryClient(): QueryClient {
   const client = useNuxtApp().$queryClient;

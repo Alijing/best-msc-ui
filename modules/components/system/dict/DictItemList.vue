@@ -404,7 +404,7 @@ async function handleBatchDelete() {
         :data="dictStore.items"
         :get-row-id="getRowId"
         :enable-sorting="false"
-        :virtualize="listTableVirtualize"
+        :sticky="listTableSticky"
         empty="暂无字典项"
         :ui="{
           root: listTableRootClass,

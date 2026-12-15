@@ -508,7 +508,7 @@ async function handleDownload(novel: Novel) {
           :data="rows"
           :get-row-id="getRowId"
           :enable-sorting="false"
-          :virtualize="listTableVirtualize"
+          :sticky="listTableSticky"
           empty="暂无小说"
           class="flex-1 min-h-0"
           :ui="{

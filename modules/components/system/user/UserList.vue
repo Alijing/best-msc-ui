@@ -324,7 +324,7 @@ async function handleDelete(user: ManagedUser) {
           loading-animation="elastic"
           :columns="columns"
           :data="userManageStore.list || []"
-          :virtualize="listTableVirtualize"
+          :sticky="listTableSticky"
           class="flex-1 min-h-0"
           :ui="{
             root: listTableRootClass,
