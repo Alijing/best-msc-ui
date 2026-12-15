@@ -173,6 +173,24 @@ export const useTasteVideoStore = defineStore("tasteVideo", () => {
   }
 
   /**
+   * 更新视频状态（仅传 id，具体状态由后端处理）
+   */
+  async function updateVideoStatus(id: string | number) {
+    const data = await clientApiFetch<ApiResponse<boolean>>(
+      `/api/video/taste/status/${id}`,
+      {
+        method: "PUT",
+      },
+    );
+
+    if (data.code === 200) {
+      await refreshList();
+    }
+
+    return data;
+  }
+
+  /**
    * 删除视频
    */
   async function deleteVideo(ids: (string | number)[]) {
@@ -369,6 +387,7 @@ export const useTasteVideoStore = defineStore("tasteVideo", () => {
     fetchVideoById,
     createVideo,
     updateVideo,
+    updateVideoStatus,
     deleteVideo,
     fetchPerformerDict,
     resetQuery,

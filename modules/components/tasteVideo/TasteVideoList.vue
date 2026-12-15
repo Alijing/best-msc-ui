@@ -269,24 +269,35 @@ function handlePreview(video: TasteVideo) {
   previewDialogOpen.value = true;
 }
 
-function handleDownload(video: TasteVideo) {
-  navigator.clipboard
-    .writeText(video.magnetUri)
-    .then(() => {
-      toast.add({
-        title: "复制成功",
-        description: "磁力链接已复制到剪贴板",
-        icon: "i-heroicons-check-circle",
-      });
-    })
-    .catch(() => {
-      toast.add({
-        title: "复制失败",
-        description: "请手动复制磁力链接",
-        color: "error",
-        icon: "i-heroicons-exclamation-circle",
-      });
+async function handleDownload(video: TasteVideo) {
+  try {
+    // 先更新状态，成功后再复制磁力链接
+    await tasteVideoStore.updateVideoStatus(video.id);
+  } catch {
+    toast.add({
+      title: "状态更新失败",
+      description: "无法更新下载状态，请稍后重试",
+      color: "error",
+      icon: "i-heroicons-exclamation-circle",
     });
+    return;
+  }
+
+  try {
+    await navigator.clipboard.writeText(video.magnetUri);
+    toast.add({
+      title: "复制成功",
+      description: "磁力链接已复制到剪贴板",
+      icon: "i-heroicons-check-circle",
+    });
+  } catch {
+    toast.add({
+      title: "复制失败",
+      description: "请手动复制磁力链接",
+      color: "error",
+      icon: "i-heroicons-exclamation-circle",
+    });
+  }
 }
 
 async function handleDelete(video: TasteVideo) {
